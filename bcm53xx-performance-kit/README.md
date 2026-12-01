@@ -198,10 +198,14 @@ as well. It logs to the system log (`logread -e gro-off`).
   went from 504 to 393 Mbit/s on the EA6900 (-22 %); from the router to the PC nothing changed. Without `lan` the
   only traffic affected is TCP from the internet to the router itself (package lists, block lists): not
   measured, but rarely large.
-- **Packet steering is a separate choice.** On the R6400 v2 packet steering (RPS on `eth2`, which bcm53xx sets
-  with software offloading) added to the gain: downloads reached 941 Mbit/s plain and 904 over PPPoE. On the
-  EA6900 the same setting made everything slower (wan GRO off: 739 without, 602 with). Try both
-  (LuCI: Network > Interfaces > Global network options > Packet Steering).
+- **Packet steering adds to it, if it uses the other core.** With software offloading, bcm53xx's packet
+  steering (LuCI: Network > Interfaces > Global network options > Packet Steering) hands the forwarding of
+  `eth2`'s packets to CPU1 (`rps_cpus` 2). That only helps when `eth2`'s interrupt is on CPU0, which is where it
+  stays by default and with irqbalance (R6400 v2: all `eth2` interrupts on CPU0 after hours of tests). Then
+  downloads reached 941 Mbit/s plain and 904 over PPPoE on the R6400 v2, and 909-923 plain on the EA6900. If
+  `eth2`'s interrupt is on CPU1 (pinned by hand, for example with `irqpin.rc.local`), the same setting puts both
+  on one core and costs instead (EA6900: 735 without, 598 with). Check with `grep eth2 /proc/interrupts`: the
+  counts should grow in the CPU0 column.
 - **Not persistent by itself.** `ethtool` settings are gone after a reboot; that is why the script goes in
   `rc.local`.
 - **Wi-Fi is not affected**, either way: the radios are not behind the switch.
@@ -222,6 +226,7 @@ as well. It logs to the system log (`logread -e gro-off`).
 | R6400 v2, PPPoE upload | 509-521 | 505-511 | 808 |
 | R6400 v2, UDP download (1 stream / PPPoE, 3 streams) | 593 / 575 | 887 / 877 | |
 | EA6900, download | 536 | 739 | 743 |
+| EA6900, download, with packet steering on the other core | | 909-923 | |
 | EA6900, upload | 464 | 468 | 643 |
 | EA6900, PPPoE download | 521 | 716 | 719 |
 | EA6900, PPPoE upload | 473 | 477 | 631 |

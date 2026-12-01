@@ -9,6 +9,8 @@
 # BCM4331 on these boards) on CPU1, the radio on PCIe 1 (GIC 169, the 5 GHz BCM4360) on CPU0.
 # A radio requests its IRQ only when wifi comes up, so retry for up to 2 minutes in the background.
 # After reloading b43-next by hand, run this file again.
+# Note: this puts eth2 on CPU1, where bcm53xx's packet steering (software offloading) also sends eth2's
+# packets: then switch packet steering off, or it costs throughput (see README, GRO off).
 pin() {
 	i=$(awk -v p="$1" '$0 ~ p { sub(":", "", $1); print $1; exit }' /proc/interrupts)
 	[ -n "$i" ] || return 1

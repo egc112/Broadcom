@@ -63,6 +63,7 @@ If you try the kit on another board, please report what you see, working or not,
 | `patches/3-FA-4-irqbalance-enable.patch` | switches irqbalance on when it is installed (the package installs disabled) |
 | `patches/3-FA-5-wifi-rps-hotplug.patch` | a hotplug script that switches RPS on for the Wi-Fi AP interfaces, see [below](#rps-on-for-the-wi-fi-interfaces) |
 | `patches/3-FA-6-EA6900.patch` | #26789's EA6900 parts: 329 (port 5 for the traps), 385 (WAN MAC from nvram); needs the EA6900 board kit, `apply.sh` skips it without the board |
+| `patches/3-FA-7-packet-steering-interrupt-cpu.patch` | packet steering with software offloading hands `eth2`'s packets to the CPU that does not take its interrupt, instead of always to CPU1: the second commit of [openwrt/openwrt#26806](https://github.com/openwrt/openwrt/pull/26806), in #26789's form |
 | `diffconfig` | all bcm53xx devices in one multi-profile build; LuCI, irqbalance |
 | `gro-off.sh` | optional: GRO off on the switch ports, for faster software flow offloading (also PPPoE with the FA on); not built in, see [below](#gro-off-for-software-flow-offloading) |
 | `apply.sh` | applies the patches to an OpenWrt tree and adds the diffconfig to its `.config` |
@@ -197,14 +198,13 @@ as well. It logs to the system log (`logread -e gro-off`).
   went from 504 to 393 Mbit/s on the EA6900 (-22 %); from the router to the PC nothing changed. Without `lan` the
   only traffic affected is TCP from the internet to the router itself (package lists, block lists): not
   measured, but rarely large.
-- **Packet steering adds to it, if it uses the other core.** With software offloading, bcm53xx's packet
-  steering (LuCI: Network > Interfaces > Global network options > Packet Steering) hands the forwarding of
-  `eth2`'s packets to CPU1 (`rps_cpus` 2). That only helps when `eth2`'s interrupt is on CPU0, which is where it
-  stays by default and with irqbalance (R6400 v2: all `eth2` interrupts on CPU0 after hours of tests). Then
-  downloads reached 941 Mbit/s plain and 904 over PPPoE on the R6400 v2, and 909-923 plain on the EA6900. If
-  `eth2`'s interrupt is on CPU1 (pinned by hand), the same setting puts both on one core and costs instead
-  (EA6900: 735 without, 598 with). Check with `grep eth2 /proc/interrupts`: the counts should grow in the CPU0
-  column.
+- **Packet steering adds to it.** With software offloading, bcm53xx's packet steering (LuCI: Network >
+  Interfaces > Global network options > Packet Steering) hands the forwarding of `eth2`'s packets to the other
+  CPU. Downloads then reached 941 Mbit/s plain and 904 over PPPoE on the R6400 v2, and 909-923 plain on the
+  EA6900. Stock OpenWrt always picks CPU1, which puts both on one core when `eth2`'s interrupt is on CPU1 and then
+  costs instead (EA6900: 735 without packet steering, 598 with). With this kit (`3-FA-7`) it picks the CPU that
+  does not take `eth2`'s interrupt, so this cannot happen; `eth2`'s interrupt normally stays on CPU0 anyway, by
+  default and with irqbalance. Packet steering is applied at boot and when the network or firewall reloads.
 - **Not persistent by itself.** `ethtool` settings are gone after a reboot; that is why the script goes in
   `rc.local`.
 - **Wi-Fi is not affected**, either way: the radios are not behind the switch.
@@ -377,7 +377,7 @@ regular one. None of our routers is one.
 |---|---|---|
 | `3-FA-1`, `3-FA-6` | Erik Conijn; Semih Baskan (strrs) for 376, 379, 382, 384, 750-759, the preinit hook and the checks in 703; Rosen Penev for 703; Florian Fainelli for 080/081 (Linux v7.4) | register map and table formats from Broadcom's `et` driver (ISC license, router GPL source releases), b53's own register definitions, and measurements on the routers; see [northstar-fa/PROVENANCE.md](../northstar-fa/PROVENANCE.md) |
 | `3-FA-2`, `3-FA-3` | Erik Conijn | as above |
-| `3-FA-4`, `3-FA-5`, `diffconfig`, `apply.sh`, `gro-off.sh` | Erik Conijn | OpenWrt's own scripts and package configuration, measurements on the routers |
+| `3-FA-4`, `3-FA-5`, `3-FA-7`, `diffconfig`, `apply.sh`, `gro-off.sh` | Erik Conijn | OpenWrt's own scripts and package configuration, measurements on the routers |
 
 The only Broadcom-derived code is the flow accelerator driver (`bgmac-fa.c`, patch 723 and later), which keeps
 Broadcom's copyright and ISC permission notice.

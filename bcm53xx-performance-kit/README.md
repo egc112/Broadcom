@@ -65,6 +65,7 @@ If you try the kit on another board, please report what you see, working or not,
 | `patches/3-FA-6-EA6900.patch` | #26789's EA6900 parts: 329 (port 5 for the traps), 385 (WAN MAC from nvram); needs the EA6900 board kit, `apply.sh` skips it without the board |
 | `diffconfig` | all bcm53xx devices in one multi-profile build; LuCI, irqbalance |
 | `irqpin.rc.local` | a fixed IRQ layout for test comparisons only; not built in, copy it by hand to `/etc/rc.local` |
+| `gro-off.sh` | optional: GRO off on the switch ports, for faster software flow offloading (also PPPoE with the FA on); not built in, see [below](#gro-off-for-software-flow-offloading) |
 | `apply.sh` | applies the patches to an OpenWrt tree and adds the diffconfig to its `.config` |
 
 ## Build
@@ -141,6 +142,96 @@ interrupt. Check with `cat /sys/class/net/phy*-ap*/queues/rx-0/rps_cpus`: 1 or 2
 
 Measured on the R6400 v2 (5 GHz VHT80, b43-next, MT6000 client, 2026-11-19): upload 365 to 398 Mbit/s, download
 319 to 349, and no "RX descriptor underrun".
+
+## GRO off for software flow offloading
+
+**In short:** with software flow offloading, switching GRO off on the WAN switch port makes downloads through the
+router 35-75 % faster, with plain IP, PPPoE and PPPoE on a VLAN alike. `gro-off.sh lan` does the same for
+uploads, at the price of slower TCP from the LAN to the router itself. Without flow offloading, GRO off makes the
+router **slower**. Optional, not built in: try it and compare before and after on your own connection.
+
+**Why.** GRO (generic receive offload) merges the packets of a TCP or UDP stream into larger ones as they are
+received, so that the rest of the stack handles fewer, bigger packets. Before merging, GRO must check each
+packet's checksum. The Northstar Ethernet controller (bgmac) cannot check receive checksums in hardware, so the CPU
+reads every byte of every packet: on the R6400 v2 at about 570 Mbit/s that was 26 % of the busy CPU
+(`csum_partial` in `perf`). With flow offloading the merged packets save little, because the flowtable already
+forwards each packet with one lookup; the checksum work then costs more than the merging saves. Without flow
+offloading every packet goes through the whole firewall, and there the merging does pay off.
+
+**Which port.** GRO runs on the switch port where the traffic comes in: `wan` for downloads, `lan1` to `lan4` for
+uploads. Not on `eth2` (DSA does GRO per switch port, so the conduit's setting makes no difference, measured) and
+not on a VLAN device: with a VLAN WAN (`wan.7`, common with PPPoE), GRO handles the VLAN tag on `wan` itself, so
+`ethtool -K wan.7 gro off` changes nothing and `ethtool -K wan gro off` is the one (measured on the EA6900, PPPoE on
+VLAN 7). Not on the PPPoE interface either (`pppoe-wan`): the flowtable takes the PPPoE header off at `wan`.
+
+**With hardware offloading (the FA) on.** Connections in the FA never reach the CPU, so GRO makes no difference
+for them. But PPPoE connections stay in software (760), and for those GRO off helps as much as without the FA.
+
+**By hand**, to try it (lost at the next reboot):
+
+    apk add ethtool                    # opkg install ethtool on 24.10
+    ethtool -K wan gro off             # downloads
+    ethtool -K lan1 gro off            # uploads: each LAN switch port (lan1 ... lan4), see the drawbacks
+    ethtool -k wan | grep generic-receive-offload
+    ethtool -K wan gro on              # back
+
+**With the script**, at every boot: copy `gro-off.sh` to the router as `/etc/gro-off.sh`, install `ethtool`, and
+add a line to `/etc/rc.local` (LuCI: System > Startup > Local Startup) above the `exit 0`:
+
+    sh /etc/gro-off.sh          # GRO off on the WAN switch port (downloads)
+    sh /etc/gro-off.sh lan      # also on the LAN switch ports (uploads too; see the drawbacks)
+
+`sh /etc/gro-off.sh status` shows GRO per switch port and the flow offloading setting; `sh /etc/gro-off.sh on`
+switches GRO back on everywhere. The script finds the switch ports itself (the interfaces whose lower device is a
+DSA conduit) and takes the WAN's switch port from the `wan` interface's device, without a VLAN suffix (`wan.7` ->
+`wan`), so PPPoE and a VLAN WAN need nothing extra. When flow offloading is off it does nothing and says why
+(`force` overrides that); with hardware offloading on it runs, because that always has software offloading on
+as well. It logs to the system log (`logread -e gro-off`).
+
+**Drawbacks and limits:**
+
+- **Only with flow offloading.** Without it, GRO off costs 10-22 % (R6400 v2 download 472 -> 426, upload 419 ->
+  362; EA6900 download 445 -> 348 Mbit/s). The script therefore does nothing unless software flow offloading is on.
+  If you switch offloading off later, run `sh /etc/gro-off.sh on` (or reboot).
+- **`lan`: slower TCP to the router itself.** GRO also serves traffic that ends on the router. With GRO off on
+  the LAN ports, a transfer from a LAN PC to the router (a USB disk shared with Samba, a file uploaded in LuCI)
+  went from 504 to 393 Mbit/s on the EA6900 (-22 %); from the router to the PC nothing changed. Without `lan` the
+  only traffic affected is TCP from the internet to the router itself (package lists, block lists): not
+  measured, but rarely large.
+- **Packet steering is a separate choice.** On the R6400 v2 packet steering (RPS on `eth2`, which bcm53xx sets
+  with software offloading) added to the gain: downloads reached 941 Mbit/s plain and 904 over PPPoE. On the
+  EA6900 the same setting made everything slower (wan GRO off: 739 without, 602 with). Try both
+  (LuCI: Network > Interfaces > Global network options > Packet Steering).
+- **Not persistent by itself.** `ethtool` settings are gone after a reboot; that is why the script goes in
+  `rc.local`.
+- **Wi-Fi is not affected**, either way: the radios are not behind the switch.
+- **Measured on two routers**, both with this kit's image (OpenWrt main r38607): the R6400 v2 (BCM47094) and the
+  EA6900 (BCM4708). The cause is the same bgmac driver on every Northstar router and stock OpenWrt, but other
+  boards and a stock image were not measured.
+
+**Measured**, 2026-12-01, TCP through NAT with iperf3 from a PC on the LAN, Mbit/s, software flow offloading
+(hardware off), packet steering off unless noted:
+
+| | GRO on | GRO off on `wan` | GRO off on `wan` + `lan1`-`lan4` |
+|---|---|---|---|
+| R6400 v2, download | 565-570 | 833-842 | 847-855 |
+| R6400 v2, upload | 489-505 | 490 | 692-732 |
+| R6400 v2, download, with packet steering | 586 | 941 | |
+| R6400 v2, PPPoE download | 519-550 | 807-920 | 835 |
+| R6400 v2, PPPoE download, with packet steering | 561 | 904 | |
+| R6400 v2, PPPoE upload | 509-521 | 505-511 | 808 |
+| R6400 v2, UDP download (1 stream / PPPoE, 3 streams) | 593 / 575 | 887 / 877 | |
+| EA6900, download | 536 | 739 | 743 |
+| EA6900, upload | 464 | 468 | 643 |
+| EA6900, PPPoE download | 521 | 716 | 719 |
+| EA6900, PPPoE upload | 473 | 477 | 631 |
+| EA6900, FA on: plain download (`[HW_OFFLOAD]`) | 941 | 941 | |
+| EA6900, FA on: PPPoE download (`[OFFLOAD]`) | 516-518 | 711-714 | |
+| EA6900, FA on: PPPoE on VLAN 7 download | 506-507 | 691-693 (`wan.7` off: 504-506) | |
+
+PPPoE: the server was another OpenWrt host on the WAN side (`pppoe-server`, kernel mode), checked with a capture on
+`wan` (PPPoE session frames) and conntrack (`[OFFLOAD]`). UDP with three parallel streams, because one stream from
+that host could not send faster than about 460 Mbit/s.
 
 ## How this kit is made, and why
 
@@ -282,7 +373,7 @@ regular one. None of our routers is one.
 |---|---|---|
 | `3-FA-1`, `3-FA-6` | Erik Conijn; Semih Baskan (strrs) for 376, 379, 382, 384, 750-759, the preinit hook and the checks in 703; Rosen Penev for 703; Florian Fainelli for 080/081 (Linux v7.4) | register map and table formats from Broadcom's `et` driver (ISC license, router GPL source releases), b53's own register definitions, and measurements on the routers; see [northstar-fa/PROVENANCE.md](../northstar-fa/PROVENANCE.md) |
 | `3-FA-2`, `3-FA-3` | Erik Conijn | as above |
-| `3-FA-4`, `3-FA-5`, `diffconfig`, `apply.sh`, `irqpin.rc.local` | Erik Conijn | OpenWrt's own scripts and package configuration, measurements on the routers |
+| `3-FA-4`, `3-FA-5`, `diffconfig`, `apply.sh`, `irqpin.rc.local`, `gro-off.sh` | Erik Conijn | OpenWrt's own scripts and package configuration, measurements on the routers |
 
 The only Broadcom-derived code is the flow accelerator driver (`bgmac-fa.c`, patch 723 and later), which keeps
 Broadcom's copyright and ISC permission notice.

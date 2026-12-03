@@ -1,9 +1,14 @@
-# Linksys EA6900 v1 — OpenWrt and support for the 4360 radio (own build, TEST VERSION)
+# Linksys EA6900 v1 — OpenWrt and support for the 4360 radio
 
 > **Status: in OpenWrt main since 2026-12-03** ([openwrt/openwrt#26316](https://github.com/openwrt/openwrt/pull/26316),
-> 5d7eac1ff6 and 94372472e8), so snapshot builds made after that include it; not in a release yet.
+> 5d7eac1ff6 and 94372472e8, merged by Robert Marko), so snapshot builds made after that include it; not in a
+> release yet. Wi-Fi is still experimental (see *Experimental Wi-Fi*).
 > Tested on one EA6900 v1 that was converted to the **Asus-style (XVortex) CFE** and ran DD-WRT
-> before. Units with the stock Linksys CFE (dual boot) are **not** covered and not tested.
+> before. Units with the stock Linksys CFE (dual boot) are not tested.
+> **nvram:** to clear `partialboots`, OpenWrt runs an `nvram commit` on every boot of this router. Read
+> [the NVRAM warning](../README.md#warning-nvram-commit-can-leave-the-router-without-ethernet) before upgrading;
+> until [openwrt/openwrt#26981](https://github.com/openwrt/openwrt/pull/26981) is merged, own builds should
+> include the [nvram fix kit](../nvram-fix-kit/).
 > **No wireless in stock OpenWrt.** Both radios work with an experimental driver that is not in OpenWrt
 > yet (see *Experimental Wi-Fi*).
 > **EA6900 v1 only.** The EA6900 v2 is a different router (MediaTek MT7621) and needs other firmware.
@@ -60,8 +65,8 @@ stock firmware). The device tree has no fixed partitions, so OpenWrt's partition
 images and uses the one that `bootpartition` points to. The first image ends where the second
 begins (31 MiB); the second runs to the end of the flash. The stock CFE counts incomplete boots in
 nvram (`partialboots`, `maxpartialboots`, default 3) and switches to the other image when the
-firmware does not reset that counter. DD-WRT resets it on every boot; OpenWrt does not. Reports
-from stock-CFE units are welcome.
+firmware does not reset that counter. DD-WRT resets it on every boot, and OpenWrt main does too since
+2026-12-03 (94372472e8, as on the EA9200). Not tested on a stock-CFE unit; reports are welcome.
 
 ## What works
 
@@ -102,7 +107,7 @@ different CPUs.
 
 ### Images with the CPU on switch port 8
 
-Since 2026-10-31 the board support (openwrt/openwrt#26316) uses switch port 8 as the CPU port,
+The board support in OpenWrt (openwrt/openwrt#26316) uses switch port 8 as the CPU port,
 so the Ethernet interface the switch hangs off is `eth2` instead of `eth0`. irqbalance places
 the two radios on a core each, but it leaves `eth2` on both cores, which on this router means
 core 0. It judges load by the interrupt count, and `eth2` raises few interrupts even when busy.
@@ -170,6 +175,11 @@ With this layout the 5 GHz download is back at about 360 Mbit/s.
    mini CFE answers on your old DD-WRT address, not on 192.168.1.1.
 
 ## Install from DD-WRT
+
+The image: `openwrt-bcm53xx-generic-linksys_ea6900-squashfs.trx`, from
+[OpenWrt's snapshot downloads](https://downloads.openwrt.org/snapshots/targets/bcm53xx/generic/) (from the
+first snapshot built after 2026-12-03; on that day the newest one was still r38689, from before the merge) or
+from your own build (see *Building*). A snapshot has no LuCI and no Wi-Fi driver for this router.
 
 1. DD-WRT → Administration → Firmware Upgrade: upload
    `openwrt-bcm53xx-generic-linksys_ea6900-squashfs.trx`. Choose **not** to reset to defaults.
@@ -256,24 +266,19 @@ uci commit system; /etc/init.d/led restart
 
 ## Building
 
-You need an OpenWrt build tree (tested with OpenWrt main r37507-4e16c2ed8f, kernel 6.18).
+The EA6900 is in OpenWrt main since 2026-12-03, so no patch is needed:
 
-1. Apply the patch at the root of the tree:
-
-   ```sh
-   cd <openwrt>
-   patch -p1 < patches/EA6900.patch
-   ```
-
-   `EA6900.patch` adds the device tree (`327-ARM-dts-BCM5301X-add-Linksys-EA6900.patch`), the image
-   definition `linksys_ea6900`, the MAC setup (`02_network`) and the WAN LED (`01_leds`). It also
-   applies on top of the Netgear R6400 v2 patches.
-
+1. A build tree of OpenWrt main of 2026-12-03 (94372472e8) or later.
 2. `make menuconfig`: Target System **Broadcom BCM47xx/53xx (ARM)**, Subtarget **Generic**,
    Target Profile **Linksys EA6900**. Add LuCI, `irqbalance` (Utilities; enable it after the first
    boot, see *Recommended: irqbalance*) and anything else you want.
 3. `make -j$(nproc)`. The images are in `bin/targets/bcm53xx/generic/`:
    `openwrt-bcm53xx-generic-linksys_ea6900-squashfs.trx` (install/upgrade) and `-initramfs.trx`.
+
+For Wi-Fi and the flow accelerator, apply the [b43-next kit](../b43-next-build-kit/) and the
+[FA kit](../bcm53xx-performance-kit/) first, after the [nvram fix kit](../nvram-fix-kit/). The stand-alone
+`patches/EA6900.patch` that used to be here, from before the board went into OpenWrt, is in git history
+([c5c604c](https://github.com/egc112/Broadcom/tree/c5c604c/linksys-ea6900/patches)).
 
 ## Experimental Wi-Fi (b43 AC-PHY)
 

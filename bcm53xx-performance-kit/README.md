@@ -4,8 +4,8 @@ For OpenWrt main on the Broadcom Northstar routers (target bcm53xx: BCM4708, BCM
 builds in the hardware flow accelerator (FA) as the hardware path of OpenWrt's flow offloading, as in
 [openwrt/openwrt#26789](https://github.com/openwrt/openwrt/pull/26789), on all boards where it can work, with
 irqbalance and RPS for the Wi-Fi interfaces. It holds no Wi-Fi driver: for b43-next on the R6400 and the EA6900,
-use the [b43-next kit](../b43-next-build-kit/) as well. For the EA6900, apply the
-[EA6900 board kit](../ea6900-board-kit/) first.
+use the [b43-next kit](../b43-next-build-kit/) as well. The EA6900 is in OpenWrt
+main since 2026-12-03.
 
 > **To switch the FA on:** turn on software **and** hardware flow offloading (LuCI, Network > Firewall, Routing/NAT
 > Offloading), save, and **reboot**. Turning it off also takes a reboot to take the FA out of the path; until then
@@ -62,7 +62,7 @@ If you try the kit on another board, please report what you see, working or not,
 | `patches/3-FA-3-keep-pppoe-off-the-flow-accelerator.patch` | kit only: 760, connections over PPPoE stay in software |
 | `patches/3-FA-4-irqbalance-enable.patch` | switches irqbalance on when it is installed (the package installs disabled) |
 | `patches/3-FA-5-wifi-rps-hotplug.patch` | a hotplug script that switches RPS on for the Wi-Fi AP interfaces, see [below](#rps-on-for-the-wi-fi-interfaces) |
-| `patches/3-FA-6-EA6900.patch` | #26789's EA6900 parts: 329 (port 5 for the traps), 385 (WAN MAC from nvram); needs the EA6900 board kit, `apply.sh` skips it without the board |
+| `patches/3-FA-6-EA6900.patch` | #26789's EA6900 parts: 329 (port 5 for the traps), 385 (WAN MAC from nvram); needs the EA6900 board, in OpenWrt main since 2026-12-03 (2026-12-03: line numbers refreshed for main's EA6900 device tree); `apply.sh` skips it in a tree without the board |
 | `patches/3-FA-7-packet-steering-interrupt-cpu.patch` | packet steering with software offloading hands `eth2`'s packets to the CPU that does not take its interrupt, instead of always to CPU1: the second commit of [openwrt/openwrt#26806](https://github.com/openwrt/openwrt/pull/26806), in #26789's form |
 | `diffconfig` | all bcm53xx devices in one multi-profile build; LuCI, irqbalance |
 | `gro-off.sh` | optional: GRO off on the switch ports, for faster software flow offloading (also PPPoE with the FA on); not built in, see [below](#gro-off-for-software-flow-offloading) |
@@ -74,14 +74,13 @@ Tested on OpenWrt main 194f70d6fd (2026-11-23).
 
     git clone https://git.openwrt.org/openwrt/openwrt.git && cd openwrt
     /path/to/nvram-fix-kit/apply.sh .            # always, and first
-    /path/to/ea6900-board-kit/apply.sh .         # only for the EA6900
     /path/to/b43-next-build-kit/apply.sh .       # optional: b43-next Wi-Fi
     /path/to/bcm53xx-performance-kit/apply.sh .
     ./scripts/feeds update -a && ./scripts/feeds install -a
     make defconfig && make -j$(nproc)
 
-**By hand instead of `apply.sh`:** `patch -p1 < file` for each patch in name order, after the EA6900 board kit;
-without that kit, leave out `3-FA-6-EA6900.patch`. Then add the diffconfig lines to `.config`. With all kits
+**By hand instead of `apply.sh`:** `patch -p1 < file` for each patch in name order; in a tree
+without the EA6900 (main before 2026-12-03), leave out `3-FA-6-EA6900.patch`. Then add the diffconfig lines to `.config`. With all kits
 copied into one folder, every `*.patch` in name order gives the same tree as the three `apply.sh` runs.
 
 The diffconfig builds all bcm53xx devices (`CONFIG_TARGET_ALL_PROFILES`). For a single device, select it in
@@ -312,6 +311,11 @@ gets its own device packages; LuCI and irqbalance on top. No Wi-Fi driver of its
 and our parked ARL guard for the conduit move (strrs's checks in 703 remove what triggered it).
 
 ## Tested
+
+**2026-12-03**, OpenWrt main 3e2654d3e6 (with the EA6900 board): the nvram fix kit, the b43-next kit and this
+kit apply from one flat folder in name order without offsets or fuzz, and the kernel patches apply without
+offsets or fuzz (`make target/linux/prepare`); the kernel and the device trees compile, and the EA6900 DTB has port 5, port 8
+and the WAN MAC from nvram. Not flashed with these exact files.
 
 **These kit files, 2026-11-23**, OpenWrt main 194f70d6fd: the three kits apply alone, together and from one flat
 folder in name order, with and without the EA6900 board kit; `make target/linux/refresh` leaves every patch

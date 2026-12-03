@@ -1,6 +1,7 @@
 # Linksys EA6900 v1 — OpenWrt and support for the 4360 radio (own build, TEST VERSION)
 
-> **Status: test version, not in OpenWrt.** OpenWrt has no EA6900 support. These patches add it.
+> **Status: in OpenWrt main since 2026-12-03** ([openwrt/openwrt#26316](https://github.com/openwrt/openwrt/pull/26316),
+> 5d7eac1ff6 and 94372472e8), so snapshot builds made after that include it; not in a release yet.
 > Tested on one EA6900 v1 that was converted to the **Asus-style (XVortex) CFE** and ran DD-WRT
 > before. Units with the stock Linksys CFE (dual boot) are **not** covered and not tested.
 > **No wireless in stock OpenWrt.** Both radios work with an experimental driver that is not in OpenWrt
@@ -286,7 +287,7 @@ each band, 2026-11-05) that passed without errors. That build takes the radios' 
 from nvram with b43-ac-wip's own bcma/ssb patch, applied as a kernel patch.
 
 The kit that built that image is in git history ([build-kit/ at d07f0a7](https://github.com/egc112/Broadcom/tree/d07f0a7/linksys-ea6900/build-kit)).
-To build it yourself now: first the [EA6900 board kit](../ea6900-board-kit/), then the
+To build it yourself now: OpenWrt main of 2026-12-03 or later, which has the board, with the
 [b43-next kit](../b43-next-build-kit/) with [b43-next](https://github.com/aleferri/b43-next), where b43-ac-wip's
 work continues; add the [FA kit](../bcm53xx-performance-kit/) for the flow accelerator.
 

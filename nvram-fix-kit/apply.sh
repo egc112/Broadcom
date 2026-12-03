@@ -3,7 +3,7 @@
 # Works from the kit folder (patches/, diffconfig) and from one flat folder with all kits, where this script
 # is <n>-<Kit>-kit-apply.sh next to <n>-<Kit>-<m>-*.patch and <n>-<Kit>-kit-diffconfig.
 # A patch named *-EA6900.patch is the kit's part for the Linksys EA6900: it is applied only when the tree
-# has that board (from the EA6900 board kit, applied first, or from OpenWrt itself once it has it).
+# has that board (OpenWrt main has it since 2026-12-03, commit 5d7eac1ff6).
 # Then: ./scripts/feeds update -a && ./scripts/feeds install -a && make defconfig && make
 set -e
 T=${1:?usage: apply.sh <openwrt tree>}

@@ -13,18 +13,19 @@ cases and nearly full partitions, see the PR).
 
 | File | What |
 |---|---|
-| `patches/0-NVRAM-1-nvram-commit-padding-openwrt-26981.patch` | `package/utils/nvram`: pad the committed data with NULs, so the length ends at the data; `PKG_RELEASE` 15 to 16 |
+| `patches/0-NVRAM-1-nvram-commit-padding-openwrt-26981.patch` | `package/utils/nvram`: pad the committed data with NULs, so the length ends at the data; `PKG_RELEASE` 16 to 17 (#26981 itself still goes from 15 to 16, as main had before the EA6900 came in) |
 | `diffconfig` | empty: the `nvram` package is already selected on bcm53xx |
 | `apply.sh` | applies the patch to an OpenWrt tree |
 
 ## Build
 
-**Apply this kit first**, before all the others. The EA6900 board kit changes the same `PKG_RELEASE` line (16 to
-17) and needs this kit before it.
+**Apply this kit first**, before all the others. It needs OpenWrt main of 2026-12-03 or later (94372472e8, where
+the EA6900's nvram commit took `PKG_RELEASE` to 16); for an older tree, use
+[the previous version](https://github.com/egc112/Broadcom/tree/c5c604c/nvram-fix-kit) together with the EA6900 board kit
+there.
 
     git clone https://git.openwrt.org/openwrt/openwrt.git && cd openwrt
     /path/to/nvram-fix-kit/apply.sh .            # always, and first
-    /path/to/ea6900-board-kit/apply.sh .         # only for the EA6900
     /path/to/b43-next-build-kit/apply.sh .       # optional: b43-next Wi-Fi
     /path/to/bcm53xx-performance-kit/apply.sh .  # optional: the flow accelerator
     ./scripts/feeds update -a && ./scripts/feeds install -a

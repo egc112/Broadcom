@@ -18,7 +18,8 @@ Status 2026-11-25. Several of the pull requests this page builds on are not merg
 
 Keep them apart. A board pull request that also brings a new Wi-Fi driver or offload is harder to review, and
 each part can be merged when its own dependencies are in. The [build kits](README.md) follow the same split: the
-EA6900 board kit, then the EA6900 parts of the b43-next kit and the FA kit.
+EA6900 board went into OpenWrt on its own (2026-12-03); the b43-next kit and the FA kit each have their own EA6900
+part.
 
 ## Before you start
 
@@ -145,8 +146,9 @@ Until #25131 is merged, the other bcm53xx boards in OpenWrt still use port 5 as 
 on port 8 is the odd one out. Say why in the pull request; the EA6900 commit message does ("The CPU port is switch
 port 8 (IMP0, gmac2), the switch's management port").
 
-The full EA6900 DTS, image definition and board.d lines:
-[`ea6900-board-kit/patches/1-EA6900-1-board.patch`](ea6900-board-kit/patches/1-EA6900-1-board.patch).
+The full EA6900 DTS, image definition and board.d lines, as merged into OpenWrt main on 2026-12-03:
+[5d7eac1ff6](https://github.com/openwrt/openwrt/commit/5d7eac1ff6), plus the nvram partial-boots fix
+[94372472e8](https://github.com/openwrt/openwrt/commit/94372472e8).
 
 ### Test
 
@@ -384,7 +386,7 @@ Linux kernel; #26789 serves OpenWrt until it is there.
 
 | Pull request | What | Status 2026-11-25 |
 |---|---|---|
-| [#26316](https://github.com/openwrt/openwrt/pull/26316) | Linksys EA6900 v1 board | open |
+| [#26316](https://github.com/openwrt/openwrt/pull/26316) | Linksys EA6900 v1 board | merged 2026-12-03 |
 | [#25131](https://github.com/openwrt/openwrt/pull/25131) | port 8 as the CPU port on all bcm53xx boards (strrs) | open |
 | [#26717](https://github.com/openwrt/openwrt/pull/26717) | `kmod-b43-next` | open |
 | [#26718](https://github.com/openwrt/openwrt/pull/26718), [#26719](https://github.com/openwrt/openwrt/pull/26719) | b43-next on the RT-AC56U, RT-AC68U and RT-AC66U B1 | open, after #26717 |

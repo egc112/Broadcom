@@ -24,7 +24,7 @@ index 0000000000..834d43fe38
 +
 +--- a/arch/arm/boot/dts/broadcom/bcm4708-linksys-ea6900.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm4708-linksys-ea6900.dts
-+@@ -139,7 +139,10 @@
++@@ -141,7 +141,10 @@
 + 		};
 + 
 + 		port@5 {
@@ -60,7 +60,7 @@ index 0000000000..7a8a846ca5
 +---
 +--- a/arch/arm/boot/dts/broadcom/bcm4708-linksys-ea6900.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm4708-linksys-ea6900.dts
-+@@ -120,6 +120,9 @@
++@@ -122,6 +122,9 @@
 + 	ports {
 + 		port@0 {
 + 			label = "wan";

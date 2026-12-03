@@ -1,0 +1,37 @@
+diff --git a/package/kernel/b43-next/patches/100-vht2g-vendor-qam256.patch b/package/kernel/b43-next/patches/100-vht2g-vendor-qam256.patch
+new file mode 100644
+--- /dev/null
++++ b/package/kernel/b43-next/patches/100-vht2g-vendor-qam256.patch
+@@ -0,0 +1,32 @@
++From: Erik Conijn <egc112@msn.com>
++Subject: [PATCH] b43-next: opt in to OpenWrt's 2.4 GHz vendor QAM-256
++
++With vht2g=1 the AC-PHY keeps its VHT capabilities on 2.4 GHz. OpenWrt's
++mac80211 (openwrt/openwrt#27148) uses them there only for a band that sets
++vendor_qam256_supported, so set it with vht2g=1. Needs that mac80211
++patch: the field does not exist without it.
++
++Assisted-by: Claude:claude-opus-5-5
++Signed-off-by: Erik Conijn <egc112@msn.com>
++---
++--- a/b43-next/main.c
+++++ b/b43-next/main.c
++@@ -7720,13 +7720,16 @@
++ 		 */
++ 		*band = b43_band_2GHz;
++ 		b43_ac_set_ht_vht_cap(dev, band);
++-		if (modparam_vht2g)
+++		if (modparam_vht2g) {
++ 			band->vht_cap.cap &=
++ 				~(IEEE80211_VHT_CAP_SHORT_GI_80 |
++ 				  IEEE80211_VHT_CAP_SU_BEAMFORMER_CAPABLE |
++ 				  IEEE80211_VHT_CAP_SOUNDING_DIMENSIONS_MASK);
++-		else
+++			/* OpenWrt's mac80211 patch for vendor QAM-256 on 2.4 GHz */
+++			band->vht_cap.vendor_qam256_supported = true;
+++		} else {
++ 			memset(&band->vht_cap, 0, sizeof(band->vht_cap));
+++		}
++ 		hw->wiphy->bands[NL80211_BAND_2GHZ] = band;
++ 	}
++ 	if (dev->phy.type == B43_PHYTYPE_AC) {

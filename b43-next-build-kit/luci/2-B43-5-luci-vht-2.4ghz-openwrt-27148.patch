@@ -1,0 +1,62 @@
+openwrt/openwrt#27148 (b9f9f853b3) commit 9: LuCI offers VHT20/VHT40 ('QAM-256') in 802.11n mode on 2.4 GHz. The PR
+carries it as feeds/luci/.../patches/001-luci-vht.patch, which no build applies; here as a feed patch, refreshed on luci a04e078.
+
+diff --git a/modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js b/modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js
+index 52143f8..5ca2f17 100644
+--- a/modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js
++++ b/modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js
+@@ -385,7 +385,9 @@ var CBIWifiFrequencyValue = form.Value.extend({
+ 				'': [ '', '-', { available: true } ],
+ 				'n': [
+ 					'HT20', '20 MHz', { available: htmodelist.HT20 },
+-					'HT40', '40 MHz', { available: htmodelist.HT40 }
++					'HT40', '40 MHz', { available: htmodelist.HT40 },
++					'VHT20', '20 MHz QAM-256', { available: htmodelist.VHT20 },
++					'VHT40', '40 MHz QAM-256', { available: htmodelist.VHT40 }
+ 				],
+ 				'ac': [
+ 					'VHT20', '20 MHz', { available: htmodelist.VHT20 },
+@@ -511,20 +513,6 @@ var CBIWifiFrequencyValue = form.Value.extend({
+ 
+ 		this.setValues(mode, this.modes);
+ 
+-		// Determine mode based on htmode value
+-		if (/EHT20|EHT40|EHT80|EHT160|EHT320/.test(htval))
+-			mode.value = 'be';		
+-		else if (/HE20|HE40|HE80|HE160/.test(htval))
+-			mode.value = 'ax';
+-		else if (/VHT20|VHT40|VHT80|VHT160/.test(htval))
+-			mode.value = 'ac';
+-		else if (/HT20|HT40/.test(htval))
+-			mode.value = 'n';
+-		else
+-			mode.value = '';
+-
+-		this.toggleWifiMode(elem);
+-
+ 		if (hwval != null) {
+ 			this.useBandOption = false;
+ 
+@@ -538,6 +526,22 @@ var CBIWifiFrequencyValue = form.Value.extend({
+ 
+ 		this.toggleWifiBand(elem);
+ 
++		// Determine mode based on htmode value
++		if (/EHT20|EHT40|EHT80|EHT160|EHT320/.test(htval))
++			mode.value = 'be';
++		else if (/HE20|HE40|HE80|HE160/.test(htval))
++			mode.value = 'ax';
++		else if (/VHT20|VHT40/.test(htval) && band.value == '2g')
++			mode.value = 'n';
++		else if (/VHT20|VHT40|VHT80|VHT160/.test(htval))
++			mode.value = 'ac';
++		else if (/HT20|HT40/.test(htval))
++			mode.value = 'n';
++		else
++			mode.value = '';
++
++		this.toggleWifiMode(elem);
++
+ 		bwdt.value = htval;
+ 		chan.value = chval ?? (chan.options[0] ? chan.options[0].value : 'auto');
+ 

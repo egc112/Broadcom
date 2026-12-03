@@ -1,6 +1,6 @@
 --- a/target/linux/bcm53xx/base-files/etc/board.d/01_leds
 +++ b/target/linux/bcm53xx/base-files/etc/board.d/01_leds
-@@ -24,6 +24,13 @@
+@@ -27,6 +27,13 @@
  	ucidef_set_led_usbport "usb1" "USB 1" "white:usb-1" "usb1-port1" "usb2-port1" "usb3-port1"
  	ucidef_set_led_usbport "usb2" "USB 2" "white:usb-2" "usb1-port2" "usb2-port2"
  	;;

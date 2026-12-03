@@ -21,6 +21,8 @@ and the EA6900 parts of #26789 moved out (`1-EA6900-1` in the board kit, `3-FA-6
 (#25131) and `Perf-3` (packet steering) are part of #26789 now. Later on 2026-11-23: strrs's preinit hook switches
 the FA's tag on only with hardware flow offloading, so the kit's own 734 is gone, and #26789 no longer names the
 tag in any device tree (EA6900: 328 dropped, 329 without its tag line; RT-N18U: 384).
+2026-12-03: with the EA6900 in OpenWrt main, `3-FA-6-EA6900` is folded back into `3-FA-1`, which is #26789 again
+with its EA6900 parts.
 
 ## Before you flash: a risk of bricking
 
@@ -57,12 +59,11 @@ If you try the kit on another board, please report what you see, working or not,
 
 | File | What |
 |---|---|
-| `patches/3-FA-1-flow-accelerator-openwrt-26789.patch` | [openwrt/openwrt#26789](https://github.com/openwrt/openwrt/pull/26789) at e124ccf5d7, without its EA6900 parts: port 8 as the CPU port (376, strrs, formerly #25131), bcm53xx packet steering on the user ports' conduit, Florian Fainelli's 2 Gbit/s fixes 080/081 (Linux v7.4), moving ports between CPU ports (703, Rosen Penev, with strrs's bridge-address checks), the FA driver (our 721-731, strrs's 750-759), strrs's preinit hook that switches the FA's tag on (`/lib/preinit/99_20_flow_accel`), b53 finding the FA by the chip id (762), the RT-N18U (379, 382, 384, strrs) and the R6400 WAN MAC (383) |
+| `patches/3-FA-1-flow-accelerator-openwrt-26789.patch` | [openwrt/openwrt#26789](https://github.com/openwrt/openwrt/pull/26789) at e124ccf5d7, now with its EA6900 parts again: port 8 as the CPU port (376, strrs, formerly #25131), bcm53xx packet steering on the user ports' conduit, Florian Fainelli's 2 Gbit/s fixes 080/081 (Linux v7.4), moving ports between CPU ports (703, Rosen Penev, with strrs's bridge-address checks), the FA driver (our 721-731, strrs's 750-759), strrs's preinit hook that switches the FA's tag on (`/lib/preinit/99_20_flow_accel`), b53 finding the FA by the chip id (762), the RT-N18U (379, 382, 384, strrs), the EA6900's port 5 for the traps (329) and the WAN MAC from nvram on the EA6900 and R6400 (383) |
 | `patches/3-FA-2-flow-accelerator-on-all-boards.patch` | kit only: 377, port 5 back as a second CPU port on 32 boards; without it only the RT-N18U and the EA6900 get the FA |
 | `patches/3-FA-3-keep-pppoe-off-the-flow-accelerator.patch` | kit only: 760, connections over PPPoE stay in software |
 | `patches/3-FA-4-irqbalance-enable.patch` | switches irqbalance on when it is installed (the package installs disabled) |
 | `patches/3-FA-5-wifi-rps-hotplug.patch` | a hotplug script that switches RPS on for the Wi-Fi AP interfaces, see [below](#rps-on-for-the-wi-fi-interfaces) |
-| `patches/3-FA-6-EA6900.patch` | #26789's EA6900 parts: 329 (port 5 for the traps), 385 (WAN MAC from nvram); needs the EA6900 board, in OpenWrt main since 2026-12-03 (2026-12-03: line numbers refreshed for main's EA6900 device tree); `apply.sh` skips it in a tree without the board |
 | `patches/3-FA-7-packet-steering-interrupt-cpu.patch` | packet steering with software offloading hands `eth2`'s packets to the CPU that does not take its interrupt, instead of always to CPU1: the second commit of [openwrt/openwrt#26806](https://github.com/openwrt/openwrt/pull/26806), in #26789's form |
 | `diffconfig` | all bcm53xx devices in one multi-profile build; LuCI, irqbalance |
 | `gro-off.sh` | optional: GRO off on the switch ports, for faster software flow offloading (also PPPoE with the FA on); not built in, see [below](#gro-off-for-software-flow-offloading) |
@@ -79,8 +80,9 @@ Tested on OpenWrt main 194f70d6fd (2026-11-23).
     ./scripts/feeds update -a && ./scripts/feeds install -a
     make defconfig && make -j$(nproc)
 
-**By hand instead of `apply.sh`:** `patch -p1 < file` for each patch in name order; in a tree
-without the EA6900 (main before 2026-12-03), leave out `3-FA-6-EA6900.patch`. Then add the diffconfig lines to `.config`. With all kits
+**By hand instead of `apply.sh`:** `patch -p1 < file` for each patch in name order, then add the diffconfig
+lines to `.config`. The kit needs OpenWrt main with the EA6900 board (2026-12-03 or later, 94372472e8): 329 and
+383 change its device tree. With all kits
 copied into one folder, every `*.patch` in name order gives the same tree as the three `apply.sh` runs.
 
 The diffconfig builds all bcm53xx devices (`CONFIG_TARGET_ALL_PROFILES`). For a single device, select it in
@@ -240,14 +242,15 @@ that host could not send faster than about 460 Mbit/s.
 
 **Three kits.** b43-next (Wi-Fi, on its way into OpenWrt via openwrt/openwrt#26717) and the flow accelerator
 (every Northstar router, whatever its Wi-Fi driver) are separate kits since 2026-11-21. Since 2026-11-23 the
-EA6900 board support is a third kit: only EA6900 owners need it, and it was in both other kits before. Each kit
-keeps the EA6900 lines it changes in a `*-EA6900.patch` of its own, which `apply.sh` skips on a tree without
-the board. The numbers in the file names (`1-` board, `2-` b43-next, `3-` FA) give the order in which the kits
-must be applied, also when all patches are applied from one folder in name order.
+EA6900 board support was a kit of its own; since 2026-12-03 the board is in OpenWrt main and that kit is gone.
+The third kit is now the nvram fix kit, which every build needs. The numbers in the file names (`0-` nvram fix,
+`2-` b43-next, `3-` FA) give the order in which the kits must be applied, also when all patches are applied from
+one folder in name order.
 
-**#26789 as it is.** `3-FA-1` is the PR without changes, apart from leaving out its EA6900 parts (329 and the
-EA6900 half of 383, which is `385` here), so that it applies without the EA6900 board. Everything of the kit's
-own comes on top, as separate patches.
+**#26789 as it is.** `3-FA-1` is the PR at e124ccf5d7 without changes; only the line numbers of 329 and 383 follow
+the EA6900 device tree as it was merged. From 2026-11-23 to 2026-12-03 the PR's EA6900 parts (329 and the EA6900
+half of 383) were a separate `3-FA-6-EA6900.patch`, so that the kit applied without the board. Everything of the
+kit's own comes on top, as separate patches.
 
 **Port 8 as the CPU port, port 5 as the trap port.** The accelerator sits between gmac2 and switch port 8, so
 traffic has to go through port 8 for it to be used; 376 does that for 30 boards and disables port 5. But the
@@ -311,6 +314,11 @@ gets its own device packages; LuCI and irqbalance on top. No Wi-Fi driver of its
 and our parked ARL guard for the conduit move (strrs's checks in 703 remove what triggered it).
 
 ## Tested
+
+**2026-12-03, 3-FA-6 folded into 3-FA-1**, OpenWrt main ae61105f7e: the nvram fix, b43-next and FA kits apply
+with their `apply.sh`; every kernel patch applies to Linux 6.18.64 without offsets or fuzz in the bcm53xx patches;
+the EA6900, R6400 v1 and R6400 v2 device trees compile with port 5 and the WAN MAC from nvram. The tree is the same
+as with `3-FA-6`: the same 329 and the same two 383/385 hunks, now in one patch.
 
 **2026-12-03**, OpenWrt main 3e2654d3e6 (with the EA6900 board): the nvram fix kit, the b43-next kit and this
 kit apply from one flat folder in name order without offsets or fuzz, and the kernel patches apply without
@@ -379,7 +387,7 @@ regular one. None of our routers is one.
 
 | Part | Author | Based on |
 |---|---|---|
-| `3-FA-1`, `3-FA-6` | Erik Conijn; Semih Baskan (strrs) for 376, 379, 382, 384, 750-759, the preinit hook and the checks in 703; Rosen Penev for 703; Florian Fainelli for 080/081 (Linux v7.4) | register map and table formats from Broadcom's `et` driver (ISC license, router GPL source releases), b53's own register definitions, and measurements on the routers; see [northstar-fa/PROVENANCE.md](../northstar-fa/PROVENANCE.md) |
+| `3-FA-1` | Erik Conijn; Semih Baskan (strrs) for 376, 379, 382, 384, 750-759, the preinit hook and the checks in 703; Rosen Penev for 703; Florian Fainelli for 080/081 (Linux v7.4) | register map and table formats from Broadcom's `et` driver (ISC license, router GPL source releases), b53's own register definitions, and measurements on the routers; see [northstar-fa/PROVENANCE.md](../northstar-fa/PROVENANCE.md) |
 | `3-FA-2`, `3-FA-3` | Erik Conijn | as above |
 | `3-FA-4`, `3-FA-5`, `3-FA-7`, `diffconfig`, `apply.sh`, `gro-off.sh` | Erik Conijn | OpenWrt's own scripts and package configuration, measurements on the routers |
 

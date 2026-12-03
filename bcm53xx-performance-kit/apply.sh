@@ -2,8 +2,8 @@
 # apply.sh <openwrt tree>: apply this kit's patches in order and add its diffconfig to the tree's .config.
 # Works from the kit folder (patches/, diffconfig) and from one flat folder with all kits, where this script
 # is <n>-<Kit>-kit-apply.sh next to <n>-<Kit>-<m>-*.patch and <n>-<Kit>-kit-diffconfig.
-# A patch named *-EA6900.patch is the kit's part for the Linksys EA6900: it is applied only when the tree
-# has that board (OpenWrt main has it since 2026-12-03, commit 5d7eac1ff6).
+# Needs OpenWrt main with the Linksys EA6900 board (since 2026-12-03, commit 94372472e8): 329 and 383 change its
+# device tree.
 # Then: ./scripts/feeds update -a && ./scripts/feeds install -a && make defconfig && make
 set -e
 T=${1:?usage: apply.sh <openwrt tree>}
@@ -25,14 +25,6 @@ esac
 cd "$T"
 for p in "$@"; do
 	n=$(basename "$p")
-	case "$n" in
-	*-EA6900.patch)
-		if ! grep -qs '^define Device/linksys_ea6900$' target/linux/bcm53xx/image/Makefile; then
-			echo "skipping $n: this tree has no Linksys EA6900"
-			continue
-		fi
-		;;
-	esac
 	echo "applying $n"
 	patch -p1 --forward --no-backup-if-mismatch < "$p"
 done

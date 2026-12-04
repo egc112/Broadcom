@@ -328,12 +328,12 @@ on the R6400 v1 and v2:
   For IPv6 the WAN-side host needs a route back to the router's LAN prefix: without it its replies go through the
   upstream router and the IPv6 numbers drop to about 600 Mbit/s, which is the test set-up, not the router.
 - **Multicast, tested for the first time** (R6400 v2): Linux 6.18.66 has b53's "Enable IGMP and MLD control packet
-  CPU copies": the switch copies IGMP and MLD reports and queries to the CPU port (port 8, through the
-  accelerator) and still forwards them itself. A PC on lan1 joins 239.1.2.3 and ff15::1:2:3, a host on lan2 sends
+  CPU copies": the switch copies IGMP and MLD reports and queries to the CPU and still forwards them itself;
+  with the accelerator in the path they reach the CPU through port 5 (the TTL-1 trap), none through port 8. A PC on lan1 joins 239.1.2.3 and ff15::1:2:3, a host on lan2 sends
   50 UDP datagrams to each group. With IGMP snooping on (and the bridge as querier) both groups are learned on lan1
   and offloaded to the switch (`bridge mdb`: `offload`), 50 of 50 arrive for each; with snooping off (OpenWrt's
-  default) 50 of 50 as well. Every IGMP and MLD report of the PC arrives once at the CPU and once on lan2: no
-  duplicates. No driver warnings.
+  default) 50 of 50 as well. Every IGMP and MLD report of the PC arrives once at the CPU, through port 5, and once on
+  lan2: no duplicates. No driver warnings.
 
 **2026-12-04, OpenWrt main 22c74e201c (Linux 6.18.66)**: the nvram fix, b43-next (pinned at 80f18cd) and FA kits
 apply with their `apply.sh`; every kernel patch applies to Linux 6.18.66 without offsets or fuzz; bgmac (with the

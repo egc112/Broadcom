@@ -106,9 +106,14 @@ side, upload and download (Mbit/s):
 costs a few more), so the FA is not the limit. DD-WRT with Broadcom's
 own driver reaches the same (950/949) on these routers.
 
-Upload and download at full speed **at the same time** give about 1130 Mbit/s in total, not 2 × 941: every
-routed packet crosses the link between the switch and the CPU/FA (switch port 8, 1 Gbit/s) twice, once in and
-once out, so that link carries both directions together. The same limit applies without the FA.
+Upload and download at full speed **at the same time**: every routed packet crosses the link between the switch
+and the CPU/FA (switch port 8) twice, once in and once out, so that link carries both directions together. Since
+Linux 6.18.66 (OpenWrt main b37e338a57), b53 sets the switch side of port 8 to 2 Gbit/s on these chips
+(Florian Fainelli's fixes d4f3d2c04624 and 41af38324341; the conduit eth2 still reports the device tree's
+1000), so both directions get line rate at once. Measured with two hosts (one downloading, one uploading) on 2026-11-23 with
+patches 080/081 of the pull request, the same change: R6400 v1 937–943 + 946 Mbit/s, R6400 v2 930–935 + 946,
+EA6900 879–907 + 933–937. With port 8 at 1 Gbit/s (older kernels) the total stops at about 1130–1270 Mbit/s
+(R6400 v1 618–627 + 642–644).
 
 ¹ fw4's "software flow offloading" with firewall4 3722eadc08 or newer, in OpenWrt main since 2026-11-12
 (dab12e7663). Older snapshots have a firewall4 bug that makes software offloading *slower* (213/245) on these
@@ -220,7 +225,7 @@ nvram, and ports 5 and 8 as on the EA6900. First boot worked unchanged: IPv4 941
 
 Still to do: the device trees of the other routers (they need openwrt/openwrt#25131 first). IPv6 is done in
 the new driver as well (TCP and UDP, firewall reloads, soaks, the table-race test below). Later, to research: PPPoE, NAT66, and port 8 at 2 Gbit/s (would lift the ~1130 Mbit/s
-both-ways limit). A hybrid mode for Wi-Fi, in which the FA does the lookup and the NAT and the CPU forwards the
+both-ways limit; since done, in Linux 6.18.66: see *What does it give?*). A hybrid mode for Wi-Fi, in which the FA does the lookup and the NAT and the CPU forwards the
 packet (an idea from the
 [forum thread](https://forum.openwrt.org/t/northstar-bcm4708-4709-fa-hardware-offload-how-should-tcp-fin-rst-reach-the-flowtable/255472)),
 was researched and is not worth building: see *Wi-Fi*. The patches build on two OpenWrt patches by Rosen Penev
@@ -337,6 +342,7 @@ interface the MediaTek PPE uses): the firewall decides what is offloaded, the mo
 | 9 | **TCP FIN/RST** (conntrack) | Problem: closed offloaded connections stayed ESTABLISHED in conntrack for ~2 h (429 leftovers after 4 test runs), because the FA forwards the FIN/RST itself. Fix, as in Broadcom's driver: a switch (CFP) rule copies FIN/RST from the LAN/WAN ports to the spare port 5; the module marks the flow as closing. Closed connections now leave conntrack within 45 s; 0 lost copies; throughput unchanged. |
 | 10 | **TTL / hop limit 1** | Problem: for an offloaded connection the FA **drops** IPv4 packets with TTL 1 without telling anyone (no ICMP "time exceeded"), and **forwards** IPv6 packets with hop limit 1 with hop limit 0, which a router must never do. Linux's own software offloading hands such packets back to the normal path. Fix: the switch can classify the TTL (we measured its four classes: 0, 1, 2–254, 255), so one switch rule sends TTL/hop limit 0–1 to the spare port 5 instead of the FA; port 5 carries the Broadcom tag, so the module knows the incoming port and gives the packet to Linux as if it came in there. Tested: Linux answers with "time exceeded" for IPv4 and IPv6, from the LAN and from the WAN side, also inside connections the FA already handles; a 41,000 packets/s flood of such packets lost none (and the router stayed more responsive than without the rule: ping 2 ms instead of 18 ms); throughput unchanged (941 Mbit/s); can be switched on and off while traffic runs; a 1-hour soak (60 rounds of full-speed traffic, each with these checks from the LAN and the WAN side) had no failure. **With a VLAN-tagged WAN** the first version dropped such packets from the WAN (it expected the IP header right after the Ethernet header, not a VLAN tag): fixed, the packet keeps its tag and Linux's VLAN handling takes it; tested in the 2-hour IPv6 + VLAN soak. |
 | 11 | **Firewall reload** | Problem: on a firewall reload (or switching offloading off) Linux disconnects the old flowtable from the driver *before* it removes its connections, so the driver never hears about them (the same holds for the MediaTek driver). The prototype's entries stayed in the FA and kept forwarding, outside the new firewall rules, until the connection closed. Fix: the module notes which flowtable added each entry and removes that flowtable's entries when it disconnects. Tested with IPv4 and IPv6 traffic running: switching off empties the table at once; on a reload the running connections are back in hardware within 2 s; 18 reloads during the 2-hour soak. |
+| 12 | **Multicast** (2026-12-04, R6400 v2, Linux 6.18.66 + the pull request) | Linux 6.18.66's b53 copies IGMP and MLD reports and queries to the CPU and still forwards them itself; with the FA in the path they reach the CPU through port 5, because they carry TTL / hop limit 1. A PC on lan1 joins 239.1.2.3 and ff15::1:2:3, a host on lan2 sends 50 UDP datagrams to each. **IGMP snooping on** (bridge as querier): both groups learned on lan1 and offloaded to the switch (`bridge mdb`: `offload`), 50 of 50 arrive for each. **Snooping off** (OpenWrt's default, flooded): 50 of 50. Every IGMP and MLD report of the PC reaches the CPU once, through port 5 (none through port 8), and arrives once on lan2: no duplicates. The same on an RT-N18U (strrs, in the pull request). No driver warnings. |
 
 ### Settings
 
@@ -362,8 +368,8 @@ echo 1 > /sys/module/bcmfa/parameters/ttl_trap   # on
 - **No PPPoE**: the FA entry has no field for it (Broadcom: "currently not supported for PPP").
 - **No byte counters**: an entry has a hit (packet) counter and a 3-bit timestamp only. Offloaded connections
   stay alive in conntrack through the packet counter, but their byte counts are too low.
-- **Port 8 is 1 Gbit/s**: routed traffic crosses it twice, so both directions together top out at about
-  1130 Mbit/s (see *What does it give?*).
+- **Port 8 carries routed traffic twice** (in and out): at 1 Gbit/s both directions together top out at about
+  1130 Mbit/s; Linux 6.18.66 runs it at 2 Gbit/s, which lifts this (see *What does it give?*).
 - **1024 entries** (two per connection, one per direction); an IPv6 entry takes two slots, so a hash row holds
   at most two IPv6 directions, or one IPv6 and two IPv4.
 - **No check for TTL / hop limit 1** of its own that Linux can live with (IPv4: silent drop; IPv6: forwarded with

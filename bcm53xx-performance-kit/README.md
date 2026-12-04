@@ -318,11 +318,28 @@ and our parked ARL guard for the conduit move (strrs's checks in 703 remove what
 
 ## Tested
 
+**2026-12-04, flashed**: these kit files with the b43-next kit, built on OpenWrt main 22c74e201c (Linux 6.18.66),
+on the R6400 v1 and v2:
+
+- **The hook**, on both: "switched eth0 eth2 to brcm-prepend", accelerator in the path, traps to port 5.
+- **TCP through the accelerator**, a LAN PC to a host on the WAN side, 20 s each way, upload / download, Mbit/s:
+  R6400 v1 IPv4 937-941 / 941, IPv6 928 / 928; R6400 v2 IPv4 941 / 941, IPv6 928 / 928; `[HW_OFFLOAD]` at
+  95-98 % idle CPU, the flows gone from conntrack 45 s after the runs (FIN/RST trap), no driver warnings.
+  For IPv6 the WAN-side host needs a route back to the router's LAN prefix: without it its replies go through the
+  upstream router and the IPv6 numbers drop to about 600 Mbit/s, which is the test set-up, not the router.
+- **Multicast, tested for the first time** (R6400 v2): Linux 6.18.66 has b53's "Enable IGMP and MLD control packet
+  CPU copies": the switch copies IGMP and MLD reports and queries to the CPU port (port 8, through the
+  accelerator) and still forwards them itself. A PC on lan1 joins 239.1.2.3 and ff15::1:2:3, a host on lan2 sends
+  50 UDP datagrams to each group. With IGMP snooping on (and the bridge as querier) both groups are learned on lan1
+  and offloaded to the switch (`bridge mdb`: `offload`), 50 of 50 arrive for each; with snooping off (OpenWrt's
+  default) 50 of 50 as well. Every IGMP and MLD report of the PC arrives once at the CPU and once on lan2: no
+  duplicates. No driver warnings.
+
 **2026-12-04, OpenWrt main 22c74e201c (Linux 6.18.66)**: the nvram fix, b43-next (pinned at 80f18cd) and FA kits
 apply with their `apply.sh`; every kernel patch applies to Linux 6.18.66 without offsets or fuzz; bgmac (with the
 FA driver), b53 and tag_brcm compile with OpenWrt's bcm53xx kernel configuration, and the EA6900, R6400 v1 and v2
 and R7000 device trees compile with port 5. The patches are the same as on 2026-12-03 apart from their line numbers,
-without 080/081. Not built as images or flashed.
+without 080/081. Flashed: see the entry above.
 
 **2026-12-03, 3-FA-6 folded into 3-FA-1**, OpenWrt main ae61105f7e: the nvram fix, b43-next and FA kits apply
 with their `apply.sh`; every kernel patch applies to Linux 6.18.64 without offsets or fuzz in the bcm53xx patches;

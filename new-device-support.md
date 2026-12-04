@@ -209,7 +209,17 @@ If OpenWrt already has the router (part 2 done) and b43-next drives its radios, 
 4. **In menuconfig: `kmod-b43-next` as `M`** (Kernel modules, Wireless Drivers; a package, not a kernel option).
    It then goes only into the images of the devices whose line lists it; `*` would put it into every image of the
    build. Keep "Use a per-device root filesystem that adds profile packages" on in a multi-device build.
-5. **After the first boot, check the calibration data:** `Using SPROM revision ... provided by platform` (or the
+5. **Select the device in the build:** the b43-next kit's `diffconfig` selects only its own boards (R6400 v1 and
+   v2, R7000, EA6900), so without this the build makes no image for the new board. Add its line, for the RT-AC68U
+
+   ```
+   CONFIG_TARGET_DEVICE_bcm53xx_generic_DEVICE_asus_rt-ac68u=y
+   ```
+
+   to the kit's `diffconfig` before `apply.sh`, or to `.config` before `make defconfig`, or tick the device in
+   menuconfig (Target Profile: Multiple devices). The name after `DEVICE_` is the one in the device's
+   `define Device/...` line in the image Makefile.
+6. **After the first boot, check the calibration data:** `Using SPROM revision ... provided by platform` (or the
    chip's own SROM) for each radio, and no `Invalid SPROM` without a fallback after it. A supported chip without its
    board's values does not work properly.
 

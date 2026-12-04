@@ -106,13 +106,20 @@ side, upload and download (Mbit/s):
 costs a few more), so the FA is not the limit. DD-WRT with Broadcom's
 own driver reaches the same (950/949) on these routers.
 
-Upload and download at full speed **at the same time**: every routed packet crosses the link between the switch
-and the CPU/FA (switch port 8) twice, once in and once out, so that link carries both directions together. Since
-Linux 6.18.66 (OpenWrt main b37e338a57), b53 sets the switch side of port 8 to 2 Gbit/s on these chips
-(Florian Fainelli's fixes d4f3d2c04624 and 41af38324341; the conduit eth2 still reports the device tree's
-1000), so both directions get line rate at once. Measured with two hosts (one downloading, one uploading) on 2026-11-23 with
-patches 080/081 of the pull request, the same change: R6400 v1 937–943 + 946 Mbit/s, R6400 v2 930–935 + 946,
-EA6900 879–907 + 933–937. With port 8 at 1 Gbit/s (older kernels) the total stops at about 1130–1270 Mbit/s
+Upload and download at full speed **at the same time** needs more than 1 Gbit/s between the switch and the CPU/FA
+(switch port 8): every routed packet crosses it twice, once in and once out, so that link carries both directions
+together. Since Linux 6.18.66 (OpenWrt main b37e338a57), b53 sets the switch side of port 8 to 2 Gbit/s on these chips
+(Florian Fainelli's fixes d4f3d2c04624 and 41af38324341; the conduit eth2 still reports the device tree's 1000).
+Whether the FA keeps up depends on the chip. Measured on 2026-12-04 with four hosts, each only sending or only
+receiving (two on the LAN, two on the WAN, one flow each way, one of them through a port forward):
+
+| | each flow alone | both at once |
+|---|---|---|
+| R6400 v2 (BCM47094) | 939–941 Mbit/s | 921–938 + 928–939, about 1.87 Gbit/s (one flow dipped to 718 and 860 in 2 of 6 runs) |
+| EA6900 (BCM4708) | 937–941 | 937–940 + 416–441, about 1.37 Gbit/s |
+
+On the EA6900 the flow from WAN to LAN gets what is left. The CPU stays 96–98 % idle on both. The R6400 v1 (BCM4708)
+is not measured this way yet. With port 8 at 1 Gbit/s (older kernels) the total stops at about 1130–1270 Mbit/s
 (R6400 v1 618–627 + 642–644).
 
 ¹ fw4's "software flow offloading" with firewall4 3722eadc08 or newer, in OpenWrt main since 2026-11-12
@@ -225,7 +232,7 @@ nvram, and ports 5 and 8 as on the EA6900. First boot worked unchanged: IPv4 941
 
 Still to do: the device trees of the other routers (they need openwrt/openwrt#25131 first). IPv6 is done in
 the new driver as well (TCP and UDP, firewall reloads, soaks, the table-race test below). Later, to research: PPPoE, NAT66, and port 8 at 2 Gbit/s (would lift the ~1130 Mbit/s
-both-ways limit; since done, in Linux 6.18.66: see *What does it give?*). A hybrid mode for Wi-Fi, in which the FA does the lookup and the NAT and the CPU forwards the
+both-ways limit; since done in Linux 6.18.66; full rate on the BCM47094, see *What does it give?*). A hybrid mode for Wi-Fi, in which the FA does the lookup and the NAT and the CPU forwards the
 packet (an idea from the
 [forum thread](https://forum.openwrt.org/t/northstar-bcm4708-4709-fa-hardware-offload-how-should-tcp-fin-rst-reach-the-flowtable/255472)),
 was researched and is not worth building: see *Wi-Fi*. The patches build on two OpenWrt patches by Rosen Penev
@@ -369,7 +376,8 @@ echo 1 > /sys/module/bcmfa/parameters/ttl_trap   # on
 - **No byte counters**: an entry has a hit (packet) counter and a 3-bit timestamp only. Offloaded connections
   stay alive in conntrack through the packet counter, but their byte counts are too low.
 - **Port 8 carries routed traffic twice** (in and out): at 1 Gbit/s both directions together top out at about
-  1130 Mbit/s; Linux 6.18.66 runs it at 2 Gbit/s, which lifts this (see *What does it give?*).
+  1130 Mbit/s. Linux 6.18.66 runs it at 2 Gbit/s, which lifts this on the BCM47094; the EA6900's BCM4708 reaches
+  about 1.37 Gbit/s (see *What does it give?*).
 - **1024 entries** (two per connection, one per direction); an IPv6 entry takes two slots, so a hash row holds
   at most two IPv6 directions, or one IPv6 and two IPv4.
 - **No check for TTL / hop limit 1** of its own that Linux can live with (IPv4: silent drop; IPv6: forwarded with

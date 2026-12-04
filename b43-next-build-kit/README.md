@@ -10,7 +10,8 @@ Test version, 2026-12-04. Changes since 2026-12-03: b43-next pinned at 80f18cd, 
 [aleferri/b43-next#74](https://github.com/aleferri/b43-next/pull/74), aleferri's fix for
 [#72](https://github.com/aleferri/b43-next/issues/72) (the HT-PHY's TX power: the TX power loop on every board instead of
 a static gain, each rate's power offset, the TSSI settings by `pdetrange2g`). #74 is not merged yet: the pin is a
-test pin, and moves to b43-next main once it is. Changes on 2026-12-03: b43-next pinned at e18d08b, aleferri's main
+test pin, and moves to b43-next main once it is. Later on 2026-12-04: `2-B43-3-EA6900.patch` is folded into
+`2-B43-2`, so the kit now needs OpenWrt main with the EA6900 board (5d7eac1ff6, 2026-12-03) or newer. Changes on 2026-12-03: b43-next pinned at e18d08b, aleferri's main
 of 2026-12-03.
 New: VHT (256-QAM) on 2.4 GHz, with [openwrt/openwrt#27148](https://github.com/openwrt/openwrt/pull/27148) as
 `2-B43-5` and `2-B43-6`, which lets b43-next use it (see [VHT on 2.4 GHz](#vht-256-qam-on-24-ghz)). `2-B43-2` and
@@ -31,8 +32,7 @@ R6400 patch series in [b43-80211n](../b43-80211n/).
 | File | What |
 |---|---|
 | `patches/2-B43-1-b43-next-openwrt-26717.patch` | [openwrt/openwrt#26717](https://github.com/openwrt/openwrt/pull/26717) at c3b21ea4cc: the `kmod-b43-next` package, with the pin moved to b43-next 80f18cd, the head of aleferri/b43-next#74 (#26717 itself pins 625d906 of 2026-11-20), and its firmware 784.2 in one package per PHY type (`b43-firmware-784-ac`, `-ht`, `-n`, `-lp`, `-g`, `-lcn`); kmod-b43 keeps `b43-firmware` (5.100.138). With [openwrt/openwrt#26255](https://github.com/openwrt/openwrt/pull/26255) at c6749e76c9, which #26717 depends on: it passes `CONFLICTS` to apk, so apk does not install kmod-b43 next to kmod-b43-next |
-| `patches/2-B43-2-b43-next-devices.patch` | the R6400 v1, v2 and v2-otp get `kmod-b43-next` and `b43-firmware-784-ht` instead of kmod-b43, with OpenWrt's default wpad; the R7000, which has no Wi-Fi driver in OpenWrt, gets them too (2026-11-25: the kits apply and the R7000 profile selects them; not built or flashed yet) |
-| `patches/2-B43-3-EA6900.patch` | the same for the EA6900; needs the EA6900 board, in OpenWrt main since 2026-12-03; `apply.sh` skips it in a tree without the board |
+| `patches/2-B43-2-b43-next-devices.patch` | the R6400 v1, v2 and v2-otp get `kmod-b43-next` and `b43-firmware-784-ht` instead of kmod-b43, with OpenWrt's default wpad; the R7000, which has no Wi-Fi driver in OpenWrt, and the EA6900 get `kmod-b43-next` too. Needs OpenWrt main with the EA6900 board (since 2026-12-03) |
 | `patches/2-B43-4-R7000-LEDs.patch` | the R7000 LEDs: the Internet LED (GPIO 9 white, GPIO 8 amber) with the switch LED programming that lights it, as for the R6400 (kernel patch `386-ARM-dts-BCM5301X-R7000-add-the-Internet-LED.patch`), and `01_leds` triggers for the Internet, 2.4 GHz, 5 GHz and USB LEDs, which had none |
 | `patches/2-B43-5-vht-2.4ghz-openwrt-27148.patch` | [openwrt/openwrt#27148](https://github.com/openwrt/openwrt/pull/27148) at b9f9f853b3, unchanged except for its LuCI part: VHT (256-QAM) on 2.4 GHz in mac80211 for drivers that opt in, in hostapd's configuration (`htmode` `VHT20`/`VHT40` on a 2.4 GHz radio), in iwinfo, and the opt-in for ath10k, ath10k-ct, ath11k and mt76 (MT7615, MT7915/MT7986, MT7921, MT7925, MT7996) |
 | `patches/2-B43-6-b43-next-vendor-qam256.patch` | b43-next opts in to #27148 when it is loaded with `vht2g=1` (package patch `100-vht2g-vendor-qam256.patch`); needs `2-B43-5` |
@@ -42,7 +42,8 @@ R6400 patch series in [b43-80211n](../b43-80211n/).
 
 ## Build
 
-Tested on OpenWrt main 15df7fcd24 (2026-11-26). The R6400 itself is in OpenWrt main already.
+Tested on OpenWrt main 15df7fcd24 (2026-11-26). The R6400 itself is in OpenWrt main already. Since 2026-12-04 the
+kit needs a main with the EA6900 board (5d7eac1ff6, 2026-12-03) or newer.
 
     git clone https://git.openwrt.org/openwrt/openwrt.git && cd openwrt
     /path/to/nvram-fix-kit/apply.sh .            # always, and first
@@ -52,8 +53,8 @@ Tested on OpenWrt main 15df7fcd24 (2026-11-26). The R6400 itself is in OpenWrt m
     patch -p1 -d feeds/luci < /path/to/b43-next-build-kit/luci/2-B43-5-luci-vht-2.4ghz-openwrt-27148.patch  # optional
     make defconfig && make -j$(nproc)
 
-**By hand instead of `apply.sh`:** `patch -p1 < file` for each patch in name order; in a tree
-without the EA6900 (main before 2026-12-03), leave out `2-B43-3-EA6900.patch`. Then add the diffconfig lines to `.config`. With all kits
+**By hand instead of `apply.sh`:** `patch -p1 < file` for each patch in name order, then add the diffconfig lines
+to `.config`. With all kits
 copied into one folder, every `*.patch` in name order gives the same tree as the three `apply.sh` runs.
 
 **wpad and per-device packages.** The devices get OpenWrt's default wpad (`$(IEEE8021X)`, today
@@ -105,10 +106,11 @@ Clients: an OpenWrt router with an MT7915/MT7986 (e.g. the GL.iNet MT6000), MT79
 
 - **Only b43-next.** The flow accelerator and the CPU and IRQ settings apply to every Northstar router, whatever
   its Wi-Fi driver; they are in the [FA kit](../bcm53xx-performance-kit/#how-this-kit-is-made-and-why).
-- **The EA6900 apart.** Only EA6900 owners need its board support, so it is a kit of its own, applied first
-  (`1-`). The EA6900 line of the device selection is `2-B43-3-EA6900`: it changes a line that the board patch
-  adds, so it cannot be in `2-B43-2`, which has to apply without the board. This also ends the shared board patch
-  of the earlier kits, and with it the checksum list (`.kit-applied`) of the old `apply.sh`.
+- **The EA6900.** Until its board went into OpenWrt main (2026-12-03) its board support was a kit of its own,
+  applied first (`1-`), and its line of the device selection a patch of its own (`2-B43-3-EA6900`): it changed a
+  line that the board patch added, so `2-B43-2` could not carry it and still apply without the board. With the
+  board in main that line is in `2-B43-2` since 2026-12-04. The split also ended the shared board patch of the
+  earlier kits, and with it the checksum list (`.kit-applied`) of the old `apply.sh`.
 - **#26717 plus #26255, without the mac80211 release bump.** #26717 depends on #26255 (open), which earlier
   versions of #26717 carried themselves; the kit adds it in front, so `2-B43-1` is the two PRs' diffs one after
   the other. #26717's `PKG_RELEASE` bump of mac80211 (18 to 19) is left out: main bumped it to 19 itself on
@@ -128,6 +130,9 @@ Clients: an OpenWrt router with an MT7915/MT7986 (e.g. the GL.iNet MT6000), MT79
   kit, which builds all devices.
 
 ## Tested
+
+2026-12-04, `2-B43-3` folded into `2-B43-2`, OpenWrt main 22c74e201c: the kit applies with `apply.sh` without
+offsets or fuzz, and the image Makefile is byte for byte the one the two patches gave before.
 
 2026-12-04, OpenWrt main 22c74e201c (Linux 6.18.66), b43-next 80f18cd: the nvram fix, b43-next and FA kits apply
 with `apply.sh`, the kernel patches without offsets or fuzz; `PKG_MIRROR_HASH` made with OpenWrt's own git download
@@ -223,7 +228,7 @@ keeps `b43-firmware` (5.100.138, in `/lib/firmware/b43`) and is not affected.
 |---|---|---|
 | `2-B43-1` | Ville Takio (flatstik); #26255 by Josef Schlehofer (BKPepe) | openwrt/openwrt#26717 and #26255; #26717's mac80211 release bump left out (Erik Conijn) |
 | b43-next itself | Alessio Ferri and contributors | downloaded at build time; its sources are documented in its own repository |
-| `2-B43-2`, `2-B43-3`, `diffconfig`, `apply.sh` | Erik Conijn | OpenWrt's own image Makefile and package configuration |
+| `2-B43-2`, `diffconfig`, `apply.sh` | Erik Conijn | OpenWrt's own image Makefile and package configuration |
 | `2-B43-4` | Erik Conijn | the R6400 switch LED patch in OpenWrt (319); the Internet LED GPIO from DD-WRT's `ledconfig.c` |
 | `2-B43-5` and its LuCI part | Shine- (openwrt/openwrt#27148); the mac80211, iwinfo and ath patches by Christian Marangi (Ansuel), from openwrt/openwrt#12904; the mt76 opt-in by DENG Qingfang and rany | openwrt/openwrt#27148 at b9f9f853b3 |
 | `2-B43-6` | Erik Conijn | b43-next's `vht2g` parameter (aleferri/b43-next#65) |

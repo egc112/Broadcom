@@ -6,7 +6,12 @@ is b43 with its own copies of bcma and ssb, in one module that loads next to the
 (HT-PHY, the 2.4 GHz radio of the R6400) and the BCM4360 (AC-PHY, both radios of the EA6900 and the R7000, and the 5 GHz
 radio of the R6400).
 
-Test version, 2026-12-03. Changes since 2026-11-28: b43-next pinned at e18d08b, aleferri's main of 2026-12-03.
+Test version, 2026-12-04. Changes since 2026-12-03: b43-next pinned at 80f18cd, the head of
+[aleferri/b43-next#74](https://github.com/aleferri/b43-next/pull/74), aleferri's fix for
+[#72](https://github.com/aleferri/b43-next/issues/72) (the HT-PHY's TX power: the TX power loop on every board instead of
+a static gain, each rate's power offset, the TSSI settings by `pdetrange2g`). #74 is not merged yet: the pin is a
+test pin, and moves to b43-next main once it is. Changes on 2026-12-03: b43-next pinned at e18d08b, aleferri's main
+of 2026-12-03.
 New: VHT (256-QAM) on 2.4 GHz, with [openwrt/openwrt#27148](https://github.com/openwrt/openwrt/pull/27148) as
 `2-B43-5` and `2-B43-6`, which lets b43-next use it (see [VHT on 2.4 GHz](#vht-256-qam-on-24-ghz)). `2-B43-2` and
 `2-B43-4` refreshed for main (line numbers only). Later on 2026-12-03: the EA6900 board is in OpenWrt main, so the
@@ -25,7 +30,7 @@ R6400 patch series in [b43-80211n](../b43-80211n/).
 
 | File | What |
 |---|---|
-| `patches/2-B43-1-b43-next-openwrt-26717.patch` | [openwrt/openwrt#26717](https://github.com/openwrt/openwrt/pull/26717) at c3b21ea4cc: the `kmod-b43-next` package, with the pin moved to b43-next e18d08b, aleferri's main of 2026-12-03 (#26717 itself pins 625d906 of 2026-11-20), and its firmware 784.2 in one package per PHY type (`b43-firmware-784-ac`, `-ht`, `-n`, `-lp`, `-g`, `-lcn`); kmod-b43 keeps `b43-firmware` (5.100.138). With [openwrt/openwrt#26255](https://github.com/openwrt/openwrt/pull/26255) at c6749e76c9, which #26717 depends on: it passes `CONFLICTS` to apk, so apk does not install kmod-b43 next to kmod-b43-next |
+| `patches/2-B43-1-b43-next-openwrt-26717.patch` | [openwrt/openwrt#26717](https://github.com/openwrt/openwrt/pull/26717) at c3b21ea4cc: the `kmod-b43-next` package, with the pin moved to b43-next 80f18cd, the head of aleferri/b43-next#74 (#26717 itself pins 625d906 of 2026-11-20), and its firmware 784.2 in one package per PHY type (`b43-firmware-784-ac`, `-ht`, `-n`, `-lp`, `-g`, `-lcn`); kmod-b43 keeps `b43-firmware` (5.100.138). With [openwrt/openwrt#26255](https://github.com/openwrt/openwrt/pull/26255) at c6749e76c9, which #26717 depends on: it passes `CONFLICTS` to apk, so apk does not install kmod-b43 next to kmod-b43-next |
 | `patches/2-B43-2-b43-next-devices.patch` | the R6400 v1, v2 and v2-otp get `kmod-b43-next` and `b43-firmware-784-ht` instead of kmod-b43, with OpenWrt's default wpad; the R7000, which has no Wi-Fi driver in OpenWrt, gets them too (2026-11-25: the kits apply and the R7000 profile selects them; not built or flashed yet) |
 | `patches/2-B43-3-EA6900.patch` | the same for the EA6900; needs the EA6900 board, in OpenWrt main since 2026-12-03; `apply.sh` skips it in a tree without the board |
 | `patches/2-B43-4-R7000-LEDs.patch` | the R7000 LEDs: the Internet LED (GPIO 9 white, GPIO 8 amber) with the switch LED programming that lights it, as for the R6400 (kernel patch `386-ARM-dts-BCM5301X-R7000-add-the-Internet-LED.patch`), and `01_leds` triggers for the Internet, 2.4 GHz, 5 GHz and USB LEDs, which had none |
@@ -109,7 +114,7 @@ Clients: an OpenWrt router with an MT7915/MT7986 (e.g. the GL.iNet MT6000), MT79
   the other. #26717's `PKG_RELEASE` bump of mac80211 (18 to 19) is left out: main bumped it to 19 itself on
   2026-11-26 (1a638103df), the hunk no longer applied, and with it went the lines that define the firmware
   packages. A kit build does not need the bump.
-- **A newer b43-next than #26717.** The kit pins b43-next e18d08b (2026-12-03) instead of #26717's 625d906
+- **A newer b43-next than #26717.** The kit pins b43-next 80f18cd (2026-12-03, aleferri/b43-next#74) instead of #26717's 625d906
   (2026-11-20): `PKG_SOURCE_DATE`, `PKG_SOURCE_VERSION` and `PKG_MIRROR_HASH` in `package/kernel/b43-next/Makefile`.
   Nothing else is changed.
 - **The firmware by PHY type.** `kmod-b43-next` pulls in only the AC-PHY firmware. Each device line adds the
@@ -123,6 +128,10 @@ Clients: an OpenWrt router with an MT7915/MT7986 (e.g. the GL.iNet MT6000), MT79
   kit, which builds all devices.
 
 ## Tested
+
+2026-12-04, OpenWrt main 22c74e201c (Linux 6.18.66), b43-next 80f18cd: the nvram fix, b43-next and FA kits apply
+with `apply.sh`, the kernel patches without offsets or fuzz; `PKG_MIRROR_HASH` made with OpenWrt's own git download
+steps and host tools (the same steps give e18d08b's hash of 2026-12-03). Not built as images or flashed.
 
 2026-12-03, OpenWrt main 8f4c921a7a, b43-next e18d08b, #27148 b9f9f853b3: the four kits apply with `apply.sh`
 (nvram, EA6900 board, b43-next, FA) and from one flat folder in name order, without offsets or fuzz; the LuCI

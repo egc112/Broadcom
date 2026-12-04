@@ -2,8 +2,8 @@
 # apply.sh <openwrt tree>: apply this kit's patches in order and add its diffconfig to the tree's .config.
 # Works from the kit folder (patches/, diffconfig) and from one flat folder with all kits, where this script
 # is <n>-<Kit>-kit-apply.sh next to <n>-<Kit>-<m>-*.patch and <n>-<Kit>-kit-diffconfig.
-# Needs OpenWrt main with the Linksys EA6900 board (since 2026-12-03, commit 94372472e8): 329 and 383 change its
-# device tree.
+# Needs OpenWrt main with Linux 6.18.66 (since 2026-12-03, commit b37e338a57): 080/081 are in that kernel, and 329
+# and 383 change the EA6900 device tree.
 # Then: ./scripts/feeds update -a && ./scripts/feeds install -a && make defconfig && make
 set -e
 T=${1:?usage: apply.sh <openwrt tree>}

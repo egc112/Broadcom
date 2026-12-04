@@ -16,7 +16,7 @@ index e91619bc37a15f..ea1ba6bcb331a7 100644
          Package/$(1)/DEPENDS := $$(call mergelist,$$(Package/$(1)/DEPENDS))
 diff --git a/package/kernel/b43-next/Makefile b/package/kernel/b43-next/Makefile
 new file mode 100644
-index 0000000000..3d2bd025c8
+index 0000000000..0d4b9f7865
 --- /dev/null
 +++ b/package/kernel/b43-next/Makefile
 @@ -0,0 +1,92 @@
@@ -28,8 +28,8 @@ index 0000000000..3d2bd025c8
 +PKG_SOURCE_PROTO:=git
 +PKG_SOURCE_URL:=https://github.com/aleferri/b43-next.git
 +PKG_SOURCE_DATE:=2026-12-03
-+PKG_SOURCE_VERSION:=e18d08bf1038846ca27dbe0835bf40c33634aaec
-+PKG_MIRROR_HASH:=5541d6964d303921562fb87b662fab61248b59cc0462ce1c0e003dda4410076c
++PKG_SOURCE_VERSION:=80f18cd40e52757d788c3f98c4d05df86278f5e7
++PKG_MIRROR_HASH:=2f505f28cdeccfc59ce52848372733d72dc8d28b15924bf75f9ad6fe8ae953d6
 +
 +PKG_LICENSE:=GPL-2.0-only
 +PKG_LICENSE_FILES:=LICENSE

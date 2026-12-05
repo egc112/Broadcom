@@ -1,13 +1,13 @@
 diff --git a/package/kernel/ath10k-ct/patches/203-wifi-ath10k-add-support-for-QAM-256-in-2.4GHz-802.11.patch b/package/kernel/ath10k-ct/patches/203-wifi-ath10k-add-support-for-QAM-256-in-2.4GHz-802.11.patch
 new file mode 100644
-index 00000000000000..ba30ba94db6010
+index 0000000000..9910bb02f7
 --- /dev/null
 +++ b/package/kernel/ath10k-ct/patches/203-wifi-ath10k-add-support-for-QAM-256-in-2.4GHz-802.11.patch
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,36 @@
 +From 7658e786e6de189f218ba7ed5d8db953cc6cf980 Mon Sep 17 00:00:00 2001
 +From: Christian Marangi <ansuelsmth@gmail.com>
 +Date: Wed, 14 Jun 2023 09:14:56 +0200
-+Subject: [PATCH 3/4] wifi: ath10k: add support for QAM-256 in 2.4GHz 802.11n
++Subject: wifi: ath10k: add support for QAM-256 in 2.4GHz 802.11n
 +
 +Ath10k supports non-standard QAM-256 in 2.4GHz in 802.11n. Permit for
 +supported client to benefits from these extra bandwidth by enabling
@@ -16,13 +16,11 @@ index 00000000000000..ba30ba94db6010
 +Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
 +---
 + ath10k-7.2/mac.c | 5 +++--
-+ 1 file changed, 3 insertions(+), 2 deletions(-)
++ 1 file changed, 3 insertions, 2 deletions
 +
-+diff --git a/ath10k-7.2/mac.c b/ath10k-7.2/mac.c
-+index 9c4bf2fdbc0f..8d362ba351e6 100644
 +--- a/ath10k-7.2/mac.c
 ++++ b/ath10k-7.2/mac.c
-+@@ -2749,9 +2749,9 @@ static void ath10k_peer_assoc_h_phymode(struct ath10k *ar,
++@@ -3374,9 +3374,9 @@
 + 		if (sta->deflink.vht_cap.vht_supported &&
 + 		    !ath10k_peer_assoc_h_vht_masked(vht_mcs_mask)) {
 + 			if (sta->deflink.bandwidth == IEEE80211_STA_RX_BW_40)
@@ -34,7 +32,7 @@ index 00000000000000..ba30ba94db6010
 + 		} else if (sta->deflink.ht_cap.ht_supported &&
 + 			   !ath10k_peer_assoc_h_ht_masked(ht_mcs_mask)) {
 + 			if (sta->deflink.bandwidth == IEEE80211_STA_RX_BW_40)
-+@@ -4998,6 +4998,7 @@ static void ath10k_mac_setup_ht_vht_cap(struct ath10k *ar)
++@@ -5909,6 +5909,7 @@
 + 
 + 		/* Enable the VHT support at 2.4 GHz */
 + 		band->vht_cap = vht_cap;
@@ -42,19 +40,16 @@ index 00000000000000..ba30ba94db6010
 + 	}
 + 	if (ar->phy_capability & WHAL_WLAN_11A_CAPABILITY) {
 + 		band = &ar->mac.sbands[NL80211_BAND_5GHZ];
-+-- 
-+2.40.1
-+
 diff --git a/package/kernel/mac80211/patches/ath10k/200-wifi-ath10k-add-support-for-QAM-256-in-2.4GHz-802.11.patch b/package/kernel/mac80211/patches/ath10k/200-wifi-ath10k-add-support-for-QAM-256-in-2.4GHz-802.11.patch
 new file mode 100644
-index 00000000000000..9f474fdc7520a3
+index 0000000000..1e7e6512e3
 --- /dev/null
 +++ b/package/kernel/mac80211/patches/ath10k/200-wifi-ath10k-add-support-for-QAM-256-in-2.4GHz-802.11.patch
 @@ -0,0 +1,37 @@
 +From 7658e786e6de189f218ba7ed5d8db953cc6cf980 Mon Sep 17 00:00:00 2001
 +From: Christian Marangi <ansuelsmth@gmail.com>
 +Date: Wed, 14 Jun 2023 09:14:56 +0200
-+Subject: [PATCH 3/4] wifi: ath10k: add support for QAM-256 in 2.4GHz 802.11n
++Subject: wifi: ath10k: add support for QAM-256 in 2.4GHz 802.11n
 +
 +Ath10k supports non-standard QAM-256 in 2.4GHz in 802.11n. Permit for
 +supported client to benefits from these extra bandwidth by enabling
@@ -90,31 +85,35 @@ index 00000000000000..9f474fdc7520a3
 + 		band = &ar->mac.sbands[NL80211_BAND_5GHZ];
 diff --git a/package/kernel/mac80211/patches/ath11k/200-wifi-ath11k-add-support-for-QAM-256-in-2.4GHz-802.11.patch b/package/kernel/mac80211/patches/ath11k/200-wifi-ath11k-add-support-for-QAM-256-in-2.4GHz-802.11.patch
 new file mode 100644
-index 00000000000000..2e636e6d0cdf70
+index 0000000000..807a050a8e
 --- /dev/null
 +++ b/package/kernel/mac80211/patches/ath11k/200-wifi-ath11k-add-support-for-QAM-256-in-2.4GHz-802.11.patch
-@@ -0,0 +1,99 @@
+@@ -0,0 +1,117 @@
 +From 86a106cd74fe060a834a9a1ed07fd9ba54b4e328 Mon Sep 17 00:00:00 2001
 +From: Christian Marangi <ansuelsmth@gmail.com>
 +Date: Wed, 14 Jun 2023 09:44:29 +0200
-+Subject: [PATCH] wifi: ath11k: add support for QAM-256 in 2.4GHz 802.11n
++Subject: wifi: ath11k: add support for QAM-256 in 2.4GHz 802.11n
 +
-+Ath11k supports non-standard QAM-256 in 2.4GHz in 802.11n. Permit for supported clients to benefit from these extra rates by advertising VHT capabilities on the 2.4GHz band.
++Ath11k supports non-standard QAM-256 in 2.4GHz in 802.11n. Advertise VHT
++capabilities on the 2.4GHz band and select the existing VHT20_2G/VHT40_2G
++phymodes for matching STAs.
 +
-+Store the firmware-provided 2GHz VHT capabilities per band because the pdev-wide fields are overwritten when 5GHz capabilities are parsed. Use the stored MCS map with a conservative single-stream fallback.
++Store the firmware-provided 2GHz VHT capability and MCS map per band,
++because the pdev-wide VHT fields are overwritten while parsing 5GHz
++capabilities. Build the advertised MCS map like ath11k_create_vht_cap() does,
++using the configured chainmasks, and apply the usual transmit-beamforming and
++TX-STBC trimming to the 2GHz capability.
 +
 +Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
 +---
-+ drivers/net/wireless/ath/ath11k/core.h |  2 ++
-+ drivers/net/wireless/ath/ath11k/mac.c  | 28 ++++++++++++++++++++++++--
-+ drivers/net/wireless/ath/ath11k/wmi.c  |  2 ++
-+ 3 files changed, 30 insertions(+), 2 deletions(-)
++ drivers/net/wireless/ath/ath11k/core.h | 2 ++
++ drivers/net/wireless/ath/ath11k/mac.c | 49 +++++++++++++++++++++++++++++++++++++++++++++++--
++ drivers/net/wireless/ath/ath11k/wmi.c | 2 ++
++ 3 files changed, 51 insertions, 2 deletions
 +
-+diff --git a/drivers/net/wireless/ath/ath11k/core.h b/drivers/net/wireless/ath/ath11k/core.h
-+index f53ccd7..81b0c00 100644
 +--- a/drivers/net/wireless/ath/ath11k/core.h
 ++++ b/drivers/net/wireless/ath/ath11k/core.h
-+@@ -823,6 +823,8 @@ struct ath11k_band_cap {
++@@ -823,6 +823,8 @@
 + 	u32 he_cap_phy_info[PSOC_HOST_MAX_PHY_SIZE];
 + 	struct ath11k_ppe_threshold he_ppet;
 + 	u16 he_6ghz_capa;
@@ -123,11 +122,9 @@ index 00000000000000..2e636e6d0cdf70
 + };
 + 
 + struct ath11k_pdev_cap {
-+diff --git a/drivers/net/wireless/ath/ath11k/mac.c b/drivers/net/wireless/ath/ath11k/mac.c
-+index 8520b76..b3e5283 100644
 +--- a/drivers/net/wireless/ath/ath11k/mac.c
 ++++ b/drivers/net/wireless/ath/ath11k/mac.c
-+@@ -2874,9 +2874,9 @@ static void ath11k_peer_assoc_h_phymode(struct ath11k *ar,
++@@ -2874,9 +2874,9 @@
 + 		} else if (sta->deflink.vht_cap.vht_supported &&
 + 			   !ath11k_peer_assoc_h_vht_masked(vht_mcs_mask)) {
 + 			if (sta->deflink.bandwidth == IEEE80211_STA_RX_BW_40)
@@ -139,28 +136,47 @@ index 00000000000000..2e636e6d0cdf70
 + 		} else if (sta->deflink.ht_cap.ht_supported &&
 + 			   !ath11k_peer_assoc_h_ht_masked(ht_mcs_mask)) {
 + 			if (sta->deflink.bandwidth == IEEE80211_STA_RX_BW_40)
-+@@ -5745,6 +5745,29 @@ ath11k_create_vht_cap(struct ath11k *ar, u32 rate_cap_tx_chainmask,
++@@ -5745,6 +5745,48 @@
 + 	return vht_cap;
 + }
 + 
 ++static struct ieee80211_sta_vht_cap
-++ath11k_create_vht_cap_2g(struct ath11k_pdev_cap *cap)
+++ath11k_create_vht_cap_2g(struct ath11k *ar, struct ath11k_pdev_cap *cap,
+++			 u32 rate_cap_tx_chainmask, u32 rate_cap_rx_chainmask)
 ++{
 ++	struct ieee80211_sta_vht_cap vht_cap = {};
-++	u16 vht_mcs;
+++	u16 fw_mcs, rxmcs_map, txmcs_map;
+++	int i;
 ++
 ++	vht_cap.vht_supported = 1;
 ++	vht_cap.cap = cap->band[NL80211_BAND_2GHZ].vht_cap_info;
+++	ath11k_set_vht_txbf_cap(ar, &vht_cap.cap);
 ++
 ++	/* The firmware MCS map is u32, but only the low 16 bits describe the
 ++	 * per-stream MCS support. Fall back to a conservative one-stream map
-++	 * if the firmware does not provide usable values for 2.4GHz.
+++	 * if the firmware does not provide usable values for 2.4 GHz.
 ++	 */
-++	vht_mcs = cap->band[NL80211_BAND_2GHZ].vht_mcs_info & 0xffff;
-++	if (!vht_mcs || vht_mcs == 0xffff)
-++		vht_mcs = 0xfffe;
-++	vht_cap.vht_mcs.rx_mcs_map = cpu_to_le16(vht_mcs);
-++	vht_cap.vht_mcs.tx_mcs_map = cpu_to_le16(vht_mcs);
+++	fw_mcs = cap->band[NL80211_BAND_2GHZ].vht_mcs_info & 0xffff;
+++	if (!fw_mcs || fw_mcs == 0xffff)
+++		fw_mcs = 0xfffe;
+++
+++	rxmcs_map = fw_mcs;
+++	txmcs_map = fw_mcs;
+++	for (i = 0; i < 8; i++) {
+++		u16 stream = 3 << (i * 2);
+++		u16 unsupported = IEEE80211_VHT_MCS_NOT_SUPPORTED << (i * 2);
+++
+++		if (i >= ar->num_rx_chains || !(rate_cap_rx_chainmask & BIT(i)))
+++			rxmcs_map = (rxmcs_map & ~stream) | unsupported;
+++		if (i >= ar->num_tx_chains || !(rate_cap_tx_chainmask & BIT(i)))
+++			txmcs_map = (txmcs_map & ~stream) | unsupported;
+++	}
+++
+++	if (rate_cap_tx_chainmask <= 1)
+++		vht_cap.cap &= ~IEEE80211_VHT_CAP_TXSTBC;
+++
+++	vht_cap.vht_mcs.rx_mcs_map = cpu_to_le16(rxmcs_map);
+++	vht_cap.vht_mcs.tx_mcs_map = cpu_to_le16(txmcs_map);
 ++	vht_cap.vendor_qam256_supported = true;
 ++
 ++	return vht_cap;
@@ -169,19 +185,19 @@ index 00000000000000..2e636e6d0cdf70
 + static void ath11k_mac_setup_ht_vht_cap(struct ath11k *ar,
 + 					struct ath11k_pdev_cap *cap,
 + 					u32 *ht_cap_info)
-+@@ -5764,6 +5787,7 @@ static void ath11k_mac_setup_ht_vht_cap(struct ath11k *ar,
++@@ -5764,6 +5806,9 @@
 + 			*ht_cap_info = ht_cap;
 + 		band->ht_cap = ath11k_create_ht_cap(ar, ht_cap,
 + 						    rate_cap_rx_chainmask);
-++		band->vht_cap = ath11k_create_vht_cap_2g(cap);
+++		band->vht_cap = ath11k_create_vht_cap_2g(ar, cap,
+++						rate_cap_tx_chainmask,
+++						rate_cap_rx_chainmask);
 + 	}
 + 
 + 	if (cap->supported_bands & WMI_HOST_WLAN_5G_CAP &&
-+diff --git a/drivers/net/wireless/ath/ath11k/wmi.c b/drivers/net/wireless/ath/ath11k/wmi.c
-+index dca6e01..503a75f 100644
 +--- a/drivers/net/wireless/ath/ath11k/wmi.c
 ++++ b/drivers/net/wireless/ath/ath11k/wmi.c
-+@@ -445,6 +445,8 @@ ath11k_pull_mac_phy_cap_svc_ready_ext(struct ath11k_pdev_wmi *wmi_handle,
++@@ -445,6 +445,8 @@
 + 		cap_band->phy_id = mac_phy_caps->phy_id;
 + 		cap_band->max_bw_supported = mac_phy_caps->max_bw_supported_2g;
 + 		cap_band->ht_cap_info = mac_phy_caps->ht_cap_info_2g;
@@ -190,46 +206,198 @@ index 00000000000000..2e636e6d0cdf70
 + 		cap_band->he_cap_info[0] = mac_phy_caps->he_cap_info_2g;
 + 		cap_band->he_cap_info[1] = mac_phy_caps->he_cap_info_2g_ext;
 + 		cap_band->he_mcs = mac_phy_caps->he_supp_mcs_2g;
-+-- 
-+2.53.0
+diff --git a/package/kernel/mac80211/patches/ath12k/200-wifi-ath12k-add-support-for-QAM-256-in-2.4GHz-802.11.patch b/package/kernel/mac80211/patches/ath12k/200-wifi-ath12k-add-support-for-QAM-256-in-2.4GHz-802.11.patch
+new file mode 100644
+index 0000000000..be6743629e
+--- /dev/null
++++ b/package/kernel/mac80211/patches/ath12k/200-wifi-ath12k-add-support-for-QAM-256-in-2.4GHz-802.11.patch
+@@ -0,0 +1,149 @@
++From 8f3b2c1d4e5f60718293a4b5c6d7e8f901234567 Mon Sep 17 00:00:00 2001
++From: Shine- GH <4c.fce2@proton.me>
++Date: Fri, 4 Dec 2026 10:00:00 +0100
++Subject: wifi: ath12k: add support for QAM-256 in 2.4GHz 802.11n
 +
++Ath12k firmware reports 2 GHz VHT capabilities and MCS maps, but the driver
++never consumes those fields and does not advertise VHT on 2.4 GHz.
++
++Store the firmware-provided 2 GHz VHT capability and MCS map in the per-band
++capability structure, because the pdev-wide VHT fields are overwritten with
++5 GHz values. Advertise VHT capabilities on the 2.4 GHz band and select the
++existing VHT20_2G/VHT40_2G phymodes for matching STAs.
++
++Build the advertised MCS map from the firmware map and trim streams beyond
++the number of TX/RX chains or outside the configured chainmasks, so disabled
++antennas are not advertised to peers. Apply the usual transmit-beamforming
++and TX-STBC trimming, and drop the 160 MHz and extended-NSS-BW capability
++bits, which have no meaning on 2.4 GHz.
++
++Only advertise 2.4 GHz VHT when the firmware provides a capability block,
++and clear the capability otherwise, so no zeroed VHT IE is advertised.
++Setting vendor_qam256_supported opts in to the non-standard QAM-256
++extension handled by mac80211.
++
++Authored-by: LLM (based on the ath11k implementation)
++Signed-off-by: Shine- GH <4c.fce2@proton.me>
++---
++ core.h                                            |   2 ++
++ mac.c                                             |  62 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++--
++ wmi.c                                             |   2 ++
++ 3 files changed, 64 insertions(+), 2 deletions(-)
++
++--- a/drivers/net/wireless/ath/ath12k/core.h
+++++ b/drivers/net/wireless/ath/ath12k/core.h
++@@ -811,6 +811,8 @@
++ 	u32 phy_id;
++ 	u32 max_bw_supported;
++ 	u32 ht_cap_info;
+++	u32 vht_cap_info;
+++	u32 vht_mcs_info;
++ 	u32 he_cap_info[2];
++ 	u32 he_mcs;
++ 	u32 he_cap_phy_info[PSOC_HOST_MAX_PHY_SIZE];
++
++--- a/drivers/net/wireless/ath/ath12k/mac.c
+++++ b/drivers/net/wireless/ath/ath12k/mac.c
++@@ -3214,9 +3214,9 @@
++ 		} else if (link_sta->vht_cap.vht_supported &&
++ 		    !ath12k_peer_assoc_h_vht_masked(vht_mcs_mask)) {
++ 			if (link_sta->bandwidth == IEEE80211_STA_RX_BW_40)
++-				phymode = MODE_11AC_VHT40;
+++				phymode = MODE_11AC_VHT40_2G;
++ 			else
++-				phymode = MODE_11AC_VHT20;
+++				phymode = MODE_11AC_VHT20_2G;
++ 		} else if (link_sta->ht_cap.ht_supported &&
++ 			   !ath12k_peer_assoc_h_ht_masked(ht_mcs_mask)) {
++ 			if (link_sta->bandwidth == IEEE80211_STA_RX_BW_40)
++@@ -8567,6 +8567,9 @@
++ 	if (rate_cap_tx_chainmask <= 1)
++ 		vht_cap.cap &= ~IEEE80211_VHT_CAP_TXSTBC;
++ 
+++	/* The highest-rate fields are informational; like the 5 GHz path,
+++	 * leave them zero and let peers derive rates from the MCS maps.
+++	 */
++ 	vht_cap.vht_mcs.rx_mcs_map = cpu_to_le16(rxmcs_map);
++ 	vht_cap.vht_mcs.tx_mcs_map = cpu_to_le16(txmcs_map);
++ 
++@@ -8579,6 +8582,52 @@
++ 	return vht_cap;
++ }
++ 
+++static struct ieee80211_sta_vht_cap
+++ath12k_create_vht_cap_2g(struct ath12k *ar, struct ath12k_pdev_cap *cap,
+++			 u32 rate_cap_tx_chainmask, u32 rate_cap_rx_chainmask)
+++{
+++	struct ieee80211_sta_vht_cap vht_cap = {};
+++	u16 fw_mcs, rxmcs_map, txmcs_map;
+++	int i;
+++
+++	vht_cap.vht_supported = 1;
+++	vht_cap.cap = cap->band[NL80211_BAND_2GHZ].vht_cap_info;
+++	ath12k_set_vht_txbf_cap(ar, &vht_cap.cap);
+++
+++	/* 2.4 GHz has no 160 MHz or 80+80 channel width */
+++	vht_cap.cap &= ~(IEEE80211_VHT_CAP_SUPP_CHAN_WIDTH_MASK |
+++			 IEEE80211_VHT_CAP_EXT_NSS_BW_MASK);
+++
+++	/* As on ath11k, the low 16 bits of the firmware field hold the VHT
+++	 * MCS map (2 bits per stream). Fall back to a conservative one-stream
+++	 * MCS 0-9 map if the firmware does not provide usable 2 GHz values.
+++	 */
+++	fw_mcs = cap->band[NL80211_BAND_2GHZ].vht_mcs_info & 0xffff;
+++	if (!fw_mcs || fw_mcs == 0xffff)
+++		fw_mcs = 0xfffe;
+++
+++	rxmcs_map = fw_mcs;
+++	txmcs_map = fw_mcs;
+++	for (i = 0; i < 8; i++) {
+++		u16 stream = 3 << (i * 2);
+++		u16 unsupported = IEEE80211_VHT_MCS_NOT_SUPPORTED << (i * 2);
+++
+++		if (i >= ar->num_rx_chains || !(rate_cap_rx_chainmask & BIT(i)))
+++			rxmcs_map = (rxmcs_map & ~stream) | unsupported;
+++		if (i >= ar->num_tx_chains || !(rate_cap_tx_chainmask & BIT(i)))
+++			txmcs_map = (txmcs_map & ~stream) | unsupported;
+++	}
+++
+++	if (rate_cap_tx_chainmask <= 1)
+++		vht_cap.cap &= ~IEEE80211_VHT_CAP_TXSTBC;
+++
+++	vht_cap.vht_mcs.rx_mcs_map = cpu_to_le16(rxmcs_map);
+++	vht_cap.vht_mcs.tx_mcs_map = cpu_to_le16(txmcs_map);
+++	vht_cap.vendor_qam256_supported = true;
+++
+++	return vht_cap;
+++}
+++
++ static void ath12k_mac_setup_ht_vht_cap(struct ath12k *ar,
++ 					struct ath12k_pdev_cap *cap,
++ 					u32 *ht_cap_info)
++@@ -8598,6 +8647,15 @@
++ 			*ht_cap_info = ht_cap;
++ 		band->ht_cap = ath12k_create_ht_cap(ar, ht_cap,
++ 						    rate_cap_rx_chainmask);
+++		/* Only advertise 2.4 GHz VHT when firmware provides a
+++		 * capability block, otherwise a zeroed VHT IE is advertised.
+++		 */
+++		if (cap->band[NL80211_BAND_2GHZ].vht_cap_info)
+++			band->vht_cap = ath12k_create_vht_cap_2g(ar, cap,
+++							rate_cap_tx_chainmask,
+++							rate_cap_rx_chainmask);
+++		else
+++			memset(&band->vht_cap, 0, sizeof(band->vht_cap));
++ 	}
++ 
++ 	if (cap->supported_bands & WMI_HOST_WLAN_5GHZ_CAP) {
++
++--- a/drivers/net/wireless/ath/ath12k/wmi.c
+++++ b/drivers/net/wireless/ath/ath12k/wmi.c
++@@ -545,6 +545,8 @@
++ 		cap_band->phy_id = le32_to_cpu(mac_caps->phy_id);
++ 		cap_band->max_bw_supported = le32_to_cpu(mac_caps->max_bw_supported_2g);
++ 		cap_band->ht_cap_info = le32_to_cpu(mac_caps->ht_cap_info_2g);
+++		cap_band->vht_cap_info = le32_to_cpu(mac_caps->vht_cap_info_2g);
+++		cap_band->vht_mcs_info = le32_to_cpu(mac_caps->vht_supp_mcs_2g);
++ 		cap_band->he_cap_info[0] = le32_to_cpu(mac_caps->he_cap_info_2g);
++ 		cap_band->he_cap_info[1] = le32_to_cpu(mac_caps->he_cap_info_2g_ext);
++ 		cap_band->he_mcs = le32_to_cpu(mac_caps->he_supp_mcs_2g);
 diff --git a/package/kernel/mac80211/patches/subsys/200-mac80211-introduce-support-for-vendor-QAM-256-in-2.4.patch b/package/kernel/mac80211/patches/subsys/200-mac80211-introduce-support-for-vendor-QAM-256-in-2.4.patch
 new file mode 100644
-index 00000000000000..7cf1a2d839f8d8
+index 0000000000..ad9f144787
 --- /dev/null
 +++ b/package/kernel/mac80211/patches/subsys/200-mac80211-introduce-support-for-vendor-QAM-256-in-2.4.patch
-@@ -0,0 +1,120 @@
+@@ -0,0 +1,127 @@
 +From 35040d1f349f2346832ca1ebb408924dbefc1cfc Mon Sep 17 00:00:00 2001
 +From: Christian Marangi <ansuelsmth@gmail.com>
 +Date: Wed, 14 Jun 2023 07:15:48 +0200
-+Subject: [PATCH] mac80211: introduce support for vendor QAM-256 in 2.4GHz
-+ 802.11n
++Subject: mac80211: introduce support for vendor QAM-256 in 2.4GHz 802.11n
 +
-+Some vendor supports non-standard QAM-256 in 2.4GHz 802.11n mode.
-+The implementation works by comunicating vht capabilities to the client
-+in 2.4GHz 802.11n, the supported client will take this info and
-+benefits from the additional rates of it.
++Some vendors support non-standard QAM-256 in 2.4GHz 802.11n mode by
++advertising VHT capabilities. Add a vendor sband flag so mac80211 only
++uses those rates when a driver opts in, keeping ordinary HT-only APs and
++STAs unchanged.
 +
-+Each driver needs to enable support for this by enabling the
-+vendor_qam256_supported in the 2G sband struct and add the required
-+capabilities for vht_cap.
++Accept 2.4GHz VHT capability IEs when the local sband is flagged, include
++VHT IEs in probe requests, and cap the RX bandwidth at the HT 20/40 MHz
++width because the 2.4GHz extension has no VHT channel-width semantics.
++Honour the same flag in ieee80211_determine_ap_chan(): a STA would
++otherwise select VHT and then abort the association when the AP is
++classified as plain HT. The VHT operation width stays USE_HT on this band.
 +
-+This feature is supported by various vendor with all kind of marketing
-+name, but all of them have in common the use of vht capabilities in
-+2.4GHz 802.11n.
-+
++Co-authored-by: LLM
 +Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
++Signed-off-by: Shine- GH <4c.fce2@proton.me>
 +---
-+ include/net/cfg80211.h |  2 ++
-+ net/mac80211/mlme.c     |  5 ++++-
-+ net/mac80211/sta_info.c |  5 ++++-
-+ net/mac80211/util.c     |  3 ++-
-+ net/mac80211/vht.c      | 16 +++++++++-------
-+ 5 files changed, 18 insertions(+), 6 deletions(-)
++ include/net/cfg80211.h | 2 ++
++ net/mac80211/mlme.c | 6 +++++-
++ net/mac80211/sta_info.c | 5 ++++-
++ net/mac80211/util.c | 3 ++-
++ net/mac80211/vht.c | 11 +++++++----
++ 5 files changed, 20 insertions, 7 deletions
 +
 +--- a/include/net/cfg80211.h
 ++++ b/include/net/cfg80211.h
-+@@ -364,11 +364,13 @@ struct ieee80211_sta_ht_cap {
++@@ -362,11 +362,13 @@
 +  * to describe 802.11ac VHT capabilities for an STA.
 +  *
 +  * @vht_supported: is VHT supported by the STA
@@ -245,8 +413,17 @@ index 00000000000000..7cf1a2d839f8d8
 + };
 +--- a/net/mac80211/mlme.c
 ++++ b/net/mac80211/mlme.c
-+@@ -6617,7 +6617,10 @@ ieee80211_determine_our_sta_mode(struct
-+ 	/* VHT - if we have - is fine, including 80 MHz, check 160 below again */
++@@ -339,7 +339,8 @@
++ 		if (sband->band == NL80211_BAND_5GHZ)
++ 			return IEEE80211_CONN_MODE_HT;
++ 		no_vht = true;
++-	} else if (sband->band == NL80211_BAND_2GHZ) {
+++	} else if (sband->band == NL80211_BAND_2GHZ &&
+++		   !sband->vht_cap.vendor_qam256_supported) {
++ 		no_vht = true;
++ 	} else if (!ieee80211_chandef_vht_oper(&sdata->local->hw,
++ 					       data->vht_cap_info,
++@@ -6562,6 +6563,9 @@
 + 	if (sband->band != NL80211_BAND_2GHZ) {
 + 		conn->mode = IEEE80211_CONN_MODE_VHT;
 + 		conn->bw_limit = IEEE80211_CONN_BW_LIMIT_160;
@@ -258,7 +435,7 @@ index 00000000000000..7cf1a2d839f8d8
 + 	if (is_5ghz &&
 +--- a/net/mac80211/sta_info.c
 ++++ b/net/mac80211/sta_info.c
-+@@ -3818,7 +3818,10 @@ ieee80211_sta_bw_capability(struct link
++@@ -3649,7 +3649,10 @@
 + 		return IEEE80211_STA_RX_BW_20;
 + 	}
 + 
@@ -272,8 +449,7 @@ index 00000000000000..7cf1a2d839f8d8
 + 				IEEE80211_STA_RX_BW_20;
 +--- a/net/mac80211/util.c
 ++++ b/net/mac80211/util.c
-+@@ -1386,8 +1386,9 @@ static int ieee80211_put_preq_ies_band(s
-+ 		have_80mhz = true;
++@@ -1386,7 +1386,8 @@
 + 		break;
 + 	}
 + 
@@ -285,7 +461,7 @@ index 00000000000000..7cf1a2d839f8d8
 + 		if (skb_tailroom(skb) < 2 + sizeof(struct ieee80211_vht_cap))
 +--- a/net/mac80211/vht.c
 ++++ b/net/mac80211/vht.c
-+@@ -123,6 +123,7 @@ ieee80211_vht_cap_ie_to_sta_vht_cap(stru
++@@ -124,6 +124,7 @@
 + 	struct ieee80211_sta_vht_cap own_cap;
 + 	u32 cap_info, i;
 + 	u32 mpdu_len;
@@ -293,7 +469,7 @@ index 00000000000000..7cf1a2d839f8d8
 + 
 + 	memset(vht_cap, 0, sizeof(*vht_cap));
 + 
-+@@ -139,18 +140,20 @@ ieee80211_vht_cap_ie_to_sta_vht_cap(stru
++@@ -139,18 +140,20 @@
 + 
 + 	if (sband) {
 + 		/* Allow VHT if at least one channel on the sband supports 80 MHz */
@@ -318,61 +494,16 @@ index 00000000000000..7cf1a2d839f8d8
 + 			return;
 + 	}
 + 
-+
-diff --git a/package/kernel/mac80211/patches/subsys/201-mac80211-allow-VHT-connection-on-2.4-GHz.patch b/package/kernel/mac80211/patches/subsys/201-mac80211-allow-VHT-connection-on-2.4-GHz.patch
-new file mode 100644
-index 00000000000000..f36a3194af4dfb
---- /dev/null
-+++ b/package/kernel/mac80211/patches/subsys/201-mac80211-allow-VHT-connection-on-2.4-GHz.patch
-@@ -0,0 +1,38 @@
-+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-+From: Shine- GH <4c.fce2@proton.me>
-+Date: Wed, 2 Dec 2026 12:00:00 +0100
-+Subject: [PATCH] mac80211: allow VHT connection mode on 2.4 GHz
-+
-+ieee80211_determine_ap_chan() unconditionally refuses VHT for a 2.4 GHz
-+AP, even when the local 2 GHz sband opted into the vendor QAM-256
-+extension. That makes a station which advertises vendor QAM-256 fail the
-+AP mode check: it selects VHT in ieee80211_determine_our_sta_mode(),
-+then the AP is classified as plain HT and the mismatch aborts the
-+connection.
-+
-+Honour the sband capability when deciding whether the AP's VHT elements
-+are usable. The VHT operation width stays NL80211_VHT_CHANWIDTH_USE_HT
-+on this band, so the resulting chandef is still the HT 20/40 MHz one.
-+Plain 2.4 GHz VHT elements from an AP that did not opt in are still
-+ignored, and APs without VHT elements keep negotiating HT as before.
-+
-+Co-Authored-by: LLM
-+Signed-off-by: Shine- GH <4c.fce2@proton.me>
-+---
-+ net/mac80211/mlme.c | 5 +++--
-+ 1 file changed, 3 insertions(+), 2 deletions(-)
-+
-+--- a/net/mac80211/mlme.c
-++++ b/net/mac80211/mlme.c
-+@@ -340,7 +340,8 @@ ieee80211_determine_ap_chan(struct ieee8
-+ 		if (sband->band == NL80211_BAND_5GHZ)
-+ 			return IEEE80211_CONN_MODE_HT;
-+ 		no_vht = true;
-+-	} else if (sband->band == NL80211_BAND_2GHZ) {
-++	} else if (sband->band == NL80211_BAND_2GHZ &&
-++		   !sband->vht_cap.vendor_qam256_supported) {
-+ 		no_vht = true;
-+ 	} else if (!ieee80211_chandef_vht_oper(&sdata->local->hw,
-+ 					       data->vht_cap_info,
-+-- 
-+2.53.0
 diff --git a/package/kernel/mt76/patches/200-mt76-allow-VHT-rate-on-2.4GHz.patch b/package/kernel/mt76/patches/200-mt76-allow-VHT-rate-on-2.4GHz.patch
 new file mode 100644
-index 00000000000000..4672337d9fb857
+index 0000000000..f16d28bf23
 --- /dev/null
 +++ b/package/kernel/mt76/patches/200-mt76-allow-VHT-rate-on-2.4GHz.patch
 @@ -0,0 +1,150 @@
 +From 309d05fdf260697b1f15b26ebd4f71f0446dd605 Mon Sep 17 00:00:00 2001
 +From: DENG Qingfang <dengqf6@mail2.sysu.edu.cn>
 +Date: Mon, 23 Nov 2020 10:46:37 +0800
-+Subject: [PATCH] mt76: allow VHT rate on 2.4GHz
++Subject: mt76: allow VHT rate on 2.4GHz
 +
 +Allow chips that support 11ac to use 256QAM on 2.4GHz
 +
@@ -521,11 +652,14 @@ index 00000000000000..4672337d9fb857
 + 	}
 diff --git a/package/kernel/mt76/patches/201-mt76-report-2.4GHz-VHT-to-firmware-rate-control.patch b/package/kernel/mt76/patches/201-mt76-report-2.4GHz-VHT-to-firmware-rate-control.patch
 new file mode 100644
-index 00000000000000..eb4a5a8841074d
+index 0000000000..97f74c17a5
 --- /dev/null
 +++ b/package/kernel/mt76/patches/201-mt76-report-2.4GHz-VHT-to-firmware-rate-control.patch
-@@ -0,0 +1,29 @@
-+mt76: report 2.4 GHz VHT to firmware rate control
+@@ -0,0 +1,38 @@
++From af9f0b0540348d16a027502806cc7a509a38012c Mon Sep 17 00:00:00 2001
++From: Shine- GH <4c.fce2@proton.me>
++Date: Wed, 2 Dec 2026 12:24:59 +0100
++Subject: mt76: report 2.4 GHz VHT to firmware rate control
 +
 +mt76_connac_get_phy_mode() only sets PHY_MODE_AC for 5 GHz and 6 GHz,
 +so the firmware station record of a 2.4 GHz VHT peer on connac2 devices
@@ -542,9 +676,15 @@ index 00000000000000..eb4a5a8841074d
 +channel width still comes from the HT chandef, so this only tells
 +firmware rate control which rate families the peer supports.
 +
++Co-authored-by: LLM
++Signed-off-by: Shine- GH <4c.fce2@proton.me>
++---
++ mt76_connac_mcu.c | 3 +++
++ 1 file changed, 3 insertions
++
 +--- a/mt76_connac_mcu.c
 ++++ b/mt76_connac_mcu.c
-+@@ -1414,6 +1414,9 @@ mt76_connac_get_phy_mode(struct mt76_phy *phy, struct ieee80211_vif *vif,
++@@ -1417,6 +1417,9 @@
 + 		if (ht_cap->ht_supported)
 + 			mode |= PHY_MODE_GN;
 + 
@@ -555,7 +695,7 @@ index 00000000000000..eb4a5a8841074d
 + 			mode |= PHY_MODE_AX_24G;
 + 	} else if (band == NL80211_BAND_5GHZ) {
 diff --git a/package/network/config/wifi-scripts/files-ucode/usr/share/ucode/wifi/hostapd.uc b/package/network/config/wifi-scripts/files-ucode/usr/share/ucode/wifi/hostapd.uc
-index 5d53e954a61cf4..c7b6117409dbf8 100644
+index 5d53e954a6..989cd9d939 100644
 --- a/package/network/config/wifi-scripts/files-ucode/usr/share/ucode/wifi/hostapd.uc
 +++ b/package/network/config/wifi-scripts/files-ucode/usr/share/ucode/wifi/hostapd.uc
 @@ -222,7 +222,18 @@ function device_htmode_append(config) {
@@ -578,17 +718,20 @@ index 5d53e954a61cf4..c7b6117409dbf8 100644
  		break;
  
  	case 'VHT80':
-@@ -304,7 +315,7 @@ function device_htmode_append(config) {
+@@ -304,7 +315,10 @@ function device_htmode_append(config) {
  		append_vars(config, [ 'op_class' ]);
  	}
  
 -	if (config.ieee80211ac && config.hw_mode == 'a') {
-+	if (config.ieee80211ac) {
++	/* 2.4 GHz only has VHT when the band opted into QAM-256; otherwise
++	 * hostapd would beacon a VHT IE with an empty MCS map.
++	 */
++	if (config.ieee80211ac && (config.hw_mode == 'a' || phy_capabilities.vht_capa)) {
  		/* VHT capab */
  		if (config.vht_oper_chwidth < 2) {
  			config.vht160 = 0;
 diff --git a/package/network/config/wifi-scripts/files/lib/netifd/wireless/mac80211.sh b/package/network/config/wifi-scripts/files/lib/netifd/wireless/mac80211.sh
-index 79109593447e11..30bbca31303c64 100755
+index 7910959344..89994fce4f 100755
 --- a/package/network/config/wifi-scripts/files/lib/netifd/wireless/mac80211.sh
 +++ b/package/network/config/wifi-scripts/files/lib/netifd/wireless/mac80211.sh
 @@ -247,9 +247,20 @@ mac80211_hostapd_setup_base() {
@@ -615,30 +758,86 @@ index 79109593447e11..30bbca31303c64 100755
  			esac
  			enable_ac=1
  			vht_center_seg0=$idx
-@@ -317,7 +328,6 @@ mac80211_hostapd_setup_base() {
+@@ -317,7 +328,14 @@ mac80211_hostapd_setup_base() {
  		esac
  		[ -n "$op_class" ] && append base_cfg "op_class=$op_class" "$N"
  	}
 -	[ "$hwmode" = "a" ] || enable_ac=0
++
++	# 2.4 GHz only has VHT when the band opted into QAM-256; otherwise
++	# hostapd would beacon a VHT IE with an empty MCS map.
++	vht_cap=0
++	for cap in $(get_vht_cap "$phy" "$band"); do
++		vht_cap="$(($vht_cap | $cap))"
++	done
++	[ "$hwmode" = "a" ] || [ "$vht_cap" -gt 0 ] || enable_ac=0
  	[ "$band" = "6g" ] && enable_ac=0
  
  	if [ "$enable_ac" != "0" ]; then
+@@ -344,10 +362,6 @@ mac80211_hostapd_setup_base() {
+ 
+ 		set_default tx_burst 2.0
+ 		append base_cfg "ieee80211ac=1" "$N"
+-		vht_cap=0
+-		for cap in $(iw phy "$phy" info | awk -F "[()]" '/VHT Capabilities/ { print $2 }'); do
+-			vht_cap="$(($vht_cap | $cap))"
+-		done
+ 
+ 		append base_cfg "vht_oper_chwidth=$vht_oper_chwidth" "$N"
+ 		append base_cfg "vht_oper_centr_freq_seg0_idx=$vht_center_seg0" "$N"
+@@ -1105,6 +1119,31 @@ mac80211_setup_vif() {
+ 	[ -n "$failed" ] || wireless_add_vif "$name" "$ifname"
+ }
+ 
++get_vht_cap() {
++	local phy="$1"
++	local band="$2"
++
++	case "$band" in
++		2g) band="1:";;
++		5g) band="2:";;
++		60g) band="3:";;
++		6g) band="4:";;
++	esac
++
++	iw "$phy" info | awk -v band="$band" '
++$1 ~ /Band/ {
++	band_match = band == $2
++}
++
++band_match && /VHT Capabilities/ {
++	cap = $0
++	sub(/^.*\(/, "", cap)
++	sub(/\).*$/, "", cap)
++	print cap
++}
++'
++}
++
+ get_freq() {
+ 	local phy="$1"
+ 	local channel="$2"
 diff --git a/package/network/utils/iwinfo/patches/0001-nl80211-add-support-for-QAM-256-in-2.4GHz-802.11n.patch b/package/network/utils/iwinfo/patches/0001-nl80211-add-support-for-QAM-256-in-2.4GHz-802.11n.patch
 new file mode 100644
-index 00000000000000..edbc6ba6680fdc
+index 0000000000..6250faa0f5
 --- /dev/null
 +++ b/package/network/utils/iwinfo/patches/0001-nl80211-add-support-for-QAM-256-in-2.4GHz-802.11n.patch
-@@ -0,0 +1,69 @@
+@@ -0,0 +1,74 @@
 +From b4fe1f680ba28588c330bcd65156ef7f8423426c Mon Sep 17 00:00:00 2001
 +From: Christian Marangi <ansuelsmth@gmail.com>
 +Date: Thu, 15 Jun 2023 19:44:53 +0200
-+Subject: [PATCH] nl80211: add support for QAM-256 in 2.4GHz 802.11n
++Subject: nl80211: add support for QAM-256 in 2.4GHz 802.11n
 +
 +Add support for QAM-256 in 2.4GHz 802.11n where VHT rates are set in
 +2.4GHz 802.11n mode.
 +
-+To identify if we are using this non-standard mode, we refer to the
-+hostapd conf providing vht_capab config.
++When a 2.4GHz radio advertises VHT MCS rates through nl80211, include
++VHT20 (and VHT40 when HT40 is supported) in the htmodelist so clients and
++LuCI can discover the non-standard QAM-256 modes.
++
++For the current operating mode, also treat a hostapd BSS with vht_capab
++set as VHT20/VHT40 instead of HT20/HT40. hostapd only exports vht_capab
++for a 2.4GHz BSS after the QAM-256 extension has been enabled.
 +
 +Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
 +---

@@ -1,5 +1,5 @@
 diff --git a/include/package-pack.mk b/include/package-pack.mk
-index e91619bc37a15f..ea1ba6bcb331a7 100644
+index 399b06be42..ff427e113b 100644
 --- a/include/package-pack.mk
 +++ b/include/package-pack.mk
 @@ -408,6 +408,11 @@ endif
@@ -16,7 +16,7 @@ index e91619bc37a15f..ea1ba6bcb331a7 100644
          Package/$(1)/DEPENDS := $$(call mergelist,$$(Package/$(1)/DEPENDS))
 diff --git a/package/kernel/b43-next/Makefile b/package/kernel/b43-next/Makefile
 new file mode 100644
-index 0000000000..0d4b9f7865
+index 0000000000..fba4c2ff2b
 --- /dev/null
 +++ b/package/kernel/b43-next/Makefile
 @@ -0,0 +1,92 @@
@@ -27,9 +27,9 @@ index 0000000000..0d4b9f7865
 +
 +PKG_SOURCE_PROTO:=git
 +PKG_SOURCE_URL:=https://github.com/aleferri/b43-next.git
-+PKG_SOURCE_DATE:=2026-12-03
-+PKG_SOURCE_VERSION:=80f18cd40e52757d788c3f98c4d05df86278f5e7
-+PKG_MIRROR_HASH:=2f505f28cdeccfc59ce52848372733d72dc8d28b15924bf75f9ad6fe8ae953d6
++PKG_SOURCE_DATE:=2026-12-04
++PKG_SOURCE_VERSION:=c71b6c0dd29002aca520f4159c5808c426094b0a
++PKG_MIRROR_HASH:=b0c8ec62aec2d53b4040127760b35d564ce69b9425063efd31a198cf8798004c
 +
 +PKG_LICENSE:=GPL-2.0-only
 +PKG_LICENSE_FILES:=LICENSE
@@ -113,7 +113,7 @@ index 0000000000..0d4b9f7865
 +
 +$(eval $(call KernelPackage,b43-next))
 diff --git a/package/kernel/mac80211/Makefile b/package/kernel/mac80211/Makefile
-index 27d1dd7d26..8d335ec14f 100644
+index a14061a91a..2bb138bd09 100644
 --- a/package/kernel/mac80211/Makefile
 +++ b/package/kernel/mac80211/Makefile
 @@ -397,3 +397,6 @@ endef
@@ -455,10 +455,10 @@ index 392c873b0e..da05f125a6 100644
   
 diff --git a/target/linux/generic/pending-6.18/806-bcma-ssb-support-the-BCM4352-BCM4360-family.patch b/target/linux/generic/pending-6.18/806-bcma-ssb-support-the-BCM4352-BCM4360-family.patch
 new file mode 100644
-index 0000000000..87940010a5
+index 0000000000..ef777a8f52
 --- /dev/null
 +++ b/target/linux/generic/pending-6.18/806-bcma-ssb-support-the-BCM4352-BCM4360-family.patch
-@@ -0,0 +1,1197 @@
+@@ -0,0 +1,1226 @@
 +From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 +From: Alessio Ferri <alessio.ferri.3012@gmail.com>
 +Date: Wed, 17 Jun 2026 20:55:58 +0000
@@ -618,6 +618,14 @@ index 0000000000..87940010a5
 +The PMU and SPROM revisions, and the PLL and resource mask values the
 +family's PMU init overwrites, for the bring-up logs.
 +
++Read the rev 10 antenna switch map and CCK power offset
++-------------------------------------------------------
++
++SROM rev 10 adds cckPwrOffset (0x1B4) and swctrlmap_2g (0x1B8, four
++32-bit words and a 16-bit one) to the rev 8 layout; b43-next's LCN40-PHY
++(BCM43142) builds its antenna switch table from the map. Add both to
++struct ssb_sprom and read them for a rev 10 SPROM.
++
 +Signed-off-by: Alessio Ferri <alessio.ferri.3012@gmail.com>
 +[one change of a log level dropped, it conflicts with 810; the resource
 +masks are logged for the family only]
@@ -628,13 +636,13 @@ index 0000000000..87940010a5
 + drivers/bcma/driver_chipcommon_pmu.c        |  58 ++++-
 + drivers/bcma/driver_pcie2.c                 |   4 +
 + drivers/bcma/host_pci.c                     |   1 +
-+ drivers/bcma/sprom.c                        | 222 +++++++++++++++-
++ drivers/bcma/sprom.c                        | 231 +++++++++++++++++-
 + drivers/firmware/broadcom/bcm47xx_sprom.c   | 264 ++++++++++++++++++--
 + include/linux/bcm47xx_sprom.h               |  16 ++
 + include/linux/bcma/bcma_driver_chipcommon.h |   4 +
-+ include/linux/ssb/ssb.h                     |  88 +++++++
-+ include/linux/ssb/ssb_regs.h                | 119 +++++++++
-+ 11 files changed, 759 insertions(+), 29 deletions(-)
++ include/linux/ssb/ssb.h                     |  90 +++++++
++ include/linux/ssb/ssb_regs.h                | 123 +++++++++
++ 11 files changed, 776 insertions(+), 27 deletions(-)
 +
 +--- a/drivers/bcma/core.c
 ++++ b/drivers/bcma/core.c
@@ -796,10 +804,20 @@ index 0000000000..87940010a5
 + 
 + 	return 0;
 + }
-+@@ -474,6 +475,211 @@ static void bcma_sprom_extract_r8(struct
++@@ -474,6 +475,221 @@ static void bcma_sprom_extract_r8(struct
 + 	     SSB_SPROM8_TEMPDELTA_HYSTERESIS_SHIFT);
 + }
 + 
+++static void bcma_sprom_extract_r10(struct bcma_bus *bus, const u16 *sprom)
+++{
+++	int i;
+++
+++	SPEX(cckpwroffset, SSB_SPROM10_CCKPWROFFSET, ~0, 0);
+++	for (i = 0; i < 4; i++)
+++		SPEX32(swctrlmap_2g[i], SSB_SPROM10_SWCTRLMAP_2G + 4 * i, ~0, 0);
+++	SPEX(swctrlmap_2g[4], SSB_SPROM10_SWCTRLMAP_2G + 16, ~0, 0);
+++}
+++
 ++static void bcma_sprom_unpack_rxgains(struct ssb_sprom_rxgains *out,
 ++				      int chain, u8 packed)
 ++{
@@ -1008,15 +1026,18 @@ index 0000000000..87940010a5
 + /*
 +  * Indicates the presence of external SPROM.
 +  */
-+@@ -640,8 +846,16 @@ int bcma_sprom_get(struct bcma_bus *bus)
++@@ -640,8 +856,19 @@ int bcma_sprom_get(struct bcma_bus *bus)
 + 		bcma_warn(bus, "Invalid SPROM read from the PCIe card, trying to use fallback SPROM\n");
 + 		err = bcma_fill_sprom_with_fallback(bus, &bus->sprom);
 + 	} else {
 +-		bcma_sprom_extract_r8(bus, sprom);
-++		if (bus->sprom.revision == 11)
+++		if (bus->sprom.revision == 11) {
 ++			bcma_sprom_extract_r11(bus, sprom);
-++		else
+++		} else {
 ++			bcma_sprom_extract_r8(bus, sprom);
+++			if (bus->sprom.revision == 10)
+++				bcma_sprom_extract_r10(bus, sprom);
+++		}
 + 		kfree(sprom);
 ++		/*
 ++		 * The board's NVRAM may say more about this device than its
@@ -1449,8 +1470,12 @@ index 0000000000..87940010a5
 + 	u8 maxpwr_bg;		/* 2.4GHz Amplifier Max Power (in dBm Q5.2) */
 + 	u8 maxpwr_al;		/* 5.2GHz Amplifier Max Power (in dBm Q5.2) */
 + 	u8 maxpwr_a;		/* 5.3GHz Amplifier Max Power (in dBm Q5.2) */
-+@@ -192,8 +210,78 @@ struct ssb_sprom {
++@@ -190,10 +208,82 @@ struct ssb_sprom {
++ 	u32 mcsbw405ghpo;
++ 	u16 mcs32po;
 + 	u16 legofdm40duppo;
+++	u16 cckpwroffset;	/* rev 10 */
+++	u32 swctrlmap_2g[5];	/* rev 10: the 2.4 GHz antenna switch map */
 + 	u8 sar2g;
 + 	u8 sar5g;
 ++
@@ -1530,10 +1555,14 @@ index 0000000000..87940010a5
 + 	u16 vendor;
 +--- a/include/linux/ssb/ssb_regs.h
 ++++ b/include/linux/ssb/ssb_regs.h
-+@@ -606,6 +606,125 @@
++@@ -606,6 +606,129 @@
 + #define SSB_SPROM8_BW40PO		0x0196
 + #define SSB_SPROM8_BWDUPPO		0x0198
 + 
+++/* SROM revision 10: the rev 8 layout plus these */
+++#define SSB_SPROM10_CCKPWROFFSET	0x01B4
+++#define SSB_SPROM10_SWCTRLMAP_2G	0x01B8	/* four 32-bit words, then a 16-bit one */
+++
 ++/* SROM revision 11. Only the header fields whose absolute offset moved
 ++ * are redefined; the bitfield masks/shifts are reused from rev 8.
 ++ */

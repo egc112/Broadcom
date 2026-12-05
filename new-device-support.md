@@ -192,7 +192,9 @@ If OpenWrt already has the router (part 2 done) and b43-next drives its radios, 
 1. **The driver package:** [#26717](https://github.com/openwrt/openwrt/pull/26717) (in the b43-next kit:
    `2-B43-1`) adds `kmod-b43-next` and its firmware to OpenWrt.
 2. **One line in `target/linux/bcm53xx/image/Makefile`:** the device's `DEVICE_PACKAGES` gets
-   `$(IEEE8021X) kmod-b43-next`, OpenWrt's default wpad plus the driver. For the R7000 (two BCM4360):
+   `$(IEEE8021X) kmod-b43-next`, the wpad variable of OpenWrt's device lines plus the driver. With the b43-next kit
+   `$(IEEE8021X)` is empty: the wpad is a default package of the bcm53xx target (see the end of this list). For the
+   R7000 (two BCM4360):
 
    ```make
    define Device/netgear_r7000
@@ -201,8 +203,8 @@ If OpenWrt already has the router (part 2 done) and b43-next drives its radios, 
      ...
    ```
 
-   A device that had `$(B43)` (kmod-b43) gets this *instead*: `kmod-b43-next` conflicts with `kmod-b43`, and
-   `$(B43)` already brings a wpad.
+   A device that had `$(B43)` (kmod-b43) gets this *instead*: `kmod-b43-next` conflicts with `kmod-b43`, which
+   `$(B43)` brings.
 3. **Firmware for the other radio types:** the 802.11ac files (BCM4352, BCM4360) come with `kmod-b43-next`. A
    BCM4331 also needs `b43-firmware-784-ht` on the same line (the R6400), an N-PHY chip `b43-firmware-784-n`;
    the [table in the b43-next kit](b43-next-build-kit/README.md#which-firmware-each-radio-needs) has every type.
@@ -223,8 +225,9 @@ If OpenWrt already has the router (part 2 done) and b43-next drives its radios, 
    chip's own SROM) for each radio, and no `Invalid SPROM` without a fallback after it. A supported chip without its
    board's values does not work properly.
 
-For another wpad on all devices, change the `IEEE8021X :=` line at the top of the same Makefile (for example to
-`wpad-openssl`); selecting a second wpad in menuconfig stops the build with a package conflict.
+The wpad: with the b43-next kit it is a default package of the target (`wpad-basic-mbedtls`), so for another wpad
+on all devices deselect it in menuconfig and select the other one, for example `wpad-openssl` (the
+[kit README](b43-next-build-kit/README.md#build) has the two diffconfig lines).
 
 Test both bands as access points with a client, a throughput run per band, and a soak of an hour or more. Post the
 results in #26717 or a small device pull request on top of it, as

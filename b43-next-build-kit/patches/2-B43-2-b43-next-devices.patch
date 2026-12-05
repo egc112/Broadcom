@@ -1,6 +1,29 @@
+diff --git a/target/linux/bcm53xx/Makefile b/target/linux/bcm53xx/Makefile
+index 0f65889134..e7aae70216 100644
+--- a/target/linux/bcm53xx/Makefile
++++ b/target/linux/bcm53xx/Makefile
+@@ -24,6 +24,7 @@ KERNELNAME:=zImage dtbs
+ DEFAULT_PACKAGES += nvram \
+ 	osafeloader oseama otrx \
+ 	kmod-gpio-button-hotplug \
+-	kmod-leds-gpio
++	kmod-leds-gpio \
++	wpad-basic-mbedtls
+ 
+ $(eval $(call BuildTarget))
 diff --git a/target/linux/bcm53xx/image/Makefile b/target/linux/bcm53xx/image/Makefile
+index 8d0b531080..5dbba0d699 100644
 --- a/target/linux/bcm53xx/image/Makefile
 +++ b/target/linux/bcm53xx/image/Makefile
+@@ -136,7 +136,7 @@ DEVICE_VARS += SIGNATURE
+ DEVICE_VARS += NETGEAR_BOARD_ID NETGEAR_REGION TPLINK_BOARD
+ DEVICE_VARS += LUXUL_BOARD
+ 
+-IEEE8021X := wpad-basic-mbedtls
++IEEE8021X :=
+ B43 := $(IEEE8021X) kmod-b43
+ BRCMFMAC_43602A1 := $(IEEE8021X) kmod-brcmfmac brcmfmac-firmware-43602a1-pcie
+ BRCMFMAC_4366B1 := $(IEEE8021X) kmod-brcmfmac brcmfmac-firmware-4366b1-pcie
 @@ -347,7 +347,7 @@ define Device/linksys_ea6900
    DEVICE_VENDOR := Linksys
    DEVICE_MODEL := EA6900

@@ -231,8 +231,11 @@ nvram, and ports 5 and 8 as on the EA6900. First boot worked unchanged: IPv4 941
 98 % idle, and the TTL, FIN and RST traps behave as on the EA6900.
 
 Still to do: the device trees of the other routers (they need openwrt/openwrt#25131 first). IPv6 is done in
-the new driver as well (TCP and UDP, firewall reloads, soaks, the table-race test below). Later, to research: PPPoE, NAT66, and port 8 at 2 Gbit/s (would lift the ~1130 Mbit/s
-both-ways limit; since done in Linux 6.18.66; full rate on the BCM47094, see *What does it give?*). A hybrid mode for Wi-Fi, in which the FA does the lookup and the NAT and the CPU forwards the
+the new driver as well (TCP and UDP, firewall reloads, soaks, the table-race test below). The former research items are settled: PPPoE stays in
+software (the FA has no field for it, see *What can be offloaded?*; GRO off on `wan` speeds it up, see the
+[FA kit's GRO section](../bcm53xx-performance-kit/README.md#gro-off-for-software-flow-offloading)); NAT66 stays in
+software by choice; port 8 at 2 Gbit/s is in Linux 6.18.66 and lifts the ~1130 Mbit/s both-ways limit (full rate
+on the BCM47094, about 1.37 Gbit/s on the BCM4708, see *What does it give?*). A hybrid mode for Wi-Fi, in which the FA does the lookup and the NAT and the CPU forwards the
 packet (an idea from the
 [forum thread](https://forum.openwrt.org/t/northstar-bcm4708-4709-fa-hardware-offload-how-should-tcp-fin-rst-reach-the-flowtable/255472)),
 was researched and is not worth building: see *Wi-Fi*. The patches build on two OpenWrt patches by Rosen Penev

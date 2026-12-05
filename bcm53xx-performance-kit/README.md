@@ -168,6 +168,13 @@ not on a VLAN device: with a VLAN WAN (`wan.7`, common with PPPoE), GRO handles 
 `ethtool -K wan.7 gro off` changes nothing and `ethtool -K wan gro off` is the one (measured on the EA6900, PPPoE on
 VLAN 7). Not on the PPPoE interface either (`pppoe-wan`): the flowtable takes the PPPoE header off at `wan`.
 
+**Fraglist GRO does not change this.** OpenWrt switches fraglist GRO on by default (`rx-gro-list`, its kernel
+patch `hack-6.18/600-net-enable-fraglist-GRO-by-default.patch`), and the kernel (6.18: `tcp4_check_fraglist_gro()`) uses it for TCP
+connections that do not end on the router: their packets are chained instead of merged, so forwarding only has to
+split the chain again, while traffic for the router itself still gets normal GRO. That is better than plain GRO
+for forwarded traffic (uploads +28 to +43 %), but GRO off is still more than 50 % faster (measured 2026-12-05, below).
+`ethtool -k lan1 | grep rx-gro-list` shows it.
+
 **With hardware offloading (the FA) on.** Connections in the FA never reach the CPU, so GRO makes no difference
 for them. But PPPoE connections stay in software (760), and for those GRO off helps as much as without the FA.
 
@@ -197,11 +204,15 @@ as well. It logs to the system log (`logread -e gro-off`).
 - **Only with flow offloading.** Without it, GRO off costs 10-22 % (R6400 v2 download 472 -> 426, upload 419 ->
   362; EA6900 download 445 -> 348 Mbit/s). The script therefore does nothing unless software flow offloading is on.
   If you switch offloading off later, run `sh /etc/gro-off.sh on` (or reboot).
-- **`lan`: slower TCP to the router itself.** GRO also serves traffic that ends on the router. With GRO off on
-  the LAN ports, a transfer from a LAN PC to the router (a USB disk shared with Samba, a file uploaded in LuCI)
-  went from 504 to 393 Mbit/s on the EA6900 (-22 %); from the router to the PC nothing changed. Without `lan` the
-  only traffic affected is TCP from the internet to the router itself (package lists, block lists): not
-  measured, but rarely large.
+- **`lan`: slower TCP to the router itself, on the EA6900.** GRO also serves traffic that ends on the router.
+  With GRO off on the LAN ports, a transfer from a LAN PC to the router (a USB disk shared with Samba, a file
+  uploaded in LuCI) went from 477-513 to 426-432 Mbit/s on the EA6900 (-12 to -17 %; -22 % in an earlier run);
+  from the router to the PC nothing changed. On the R6400 v2 it made no difference (about 420 either way: there
+  the router's own receiving is the limit). Without `lan` the only traffic affected is TCP from the internet to
+  the router itself (package lists, block lists): not measured, but rarely large.
+- **`lan` only pays off with a fast upload.** With the default GRO (fraglist), forwarded uploads reach about
+  560-580 Mbit/s in software, so `lan` speeds up only an internet connection whose upload is faster than that.
+  Below it, `lan` gains nothing and still costs the transfers to the router (on the EA6900).
 - **Packet steering adds to it.** With software offloading, bcm53xx's packet steering (LuCI: Network >
   Interfaces > Global network options > Packet Steering) hands the forwarding of `eth2`'s packets to the other
   CPU. Downloads then reached 941 Mbit/s plain and 904 over PPPoE on the R6400 v2, and 909-923 plain on the
@@ -236,6 +247,20 @@ as well. It logs to the system log (`logread -e gro-off`).
 | EA6900, FA on: plain download (`[HW_OFFLOAD]`) | 941 | 941 | |
 | EA6900, FA on: PPPoE download (`[OFFLOAD]`) | 516-518 | 711-714 | |
 | EA6900, FA on: PPPoE on VLAN 7 download | 506-507 | 691-693 (`wan.7` off: 504-506) | |
+
+**Measured**, 2026-12-05, the LAN ports only (`wan` GRO off throughout), OpenWrt main r38722, software flow
+offloading (hardware off), TCP from a PC on `lan1`, 20 s per run, two rounds, Mbit/s:
+
+| LAN ports | GRO off | GRO on with fraglist (the default) | GRO on, fraglist off |
+|---|---|---|---|
+| R6400 v2, upload through NAT | 736 / 909 | 560 / 582 | 405 / 391 |
+| R6400 v2, PC to the router | 413 / 420 | 422 / 423 | 431 / 419 |
+| EA6900, upload through NAT | 658 / 847 | 572 / 558 | 441 / 444 |
+| EA6900, PC to the router | 426 / 432 | 513 / 477 | 495 / 498 |
+
+Downloads through NAT were 887-937 Mbit/s in every column on both (they come in on `wan`). The first "GRO off"
+upload of each router was lower than the second (the first run after switching to software offloading). The
+router to the PC: 403-497 Mbit/s, no difference between the columns. "PC to the router" is `iperf3` to a server on the router itself.
 
 PPPoE: the server was another OpenWrt host on the WAN side (`pppoe-server`, kernel mode), checked with a capture on
 `wan` (PPPoE session frames) and conntrack (`[OFFLOAD]`). UDP with three parallel streams, because one stream from

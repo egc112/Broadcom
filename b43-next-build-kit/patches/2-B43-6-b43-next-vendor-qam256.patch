@@ -16,7 +16,7 @@ new file mode 100644
 +---
 +--- a/b43-next/main.c
 ++++ b/b43-next/main.c
-+@@ -7720,13 +7720,16 @@
++@@ -7822,13 +7822,16 @@ static int b43_setup_bands(struct b43_wl
 + 		 */
 + 		*band = b43_band_2GHz;
 + 		b43_ac_set_ht_vht_cap(dev, band);

@@ -15,6 +15,26 @@ Patches and files for Broadcom BCM53xx ARM routers running OpenWrt, e.g. the Net
 
 What it adds up to: [measured best-case figures for the R6400 v2](r6400-v2-showcase.md), wired and Wi-Fi, from 802.11g at about 10 Mbit/s to 941 Mbit/s at 1 % CPU.
 
+## ASUS RT-AC68U image: which routers
+
+OpenWrt builds the `asus_rt-ac68u` image for the **RT-AC68U, the RT-AC66U B1 and the RT-AC68W**. I don't have any of
+them, so the image is untested by me.
+
+The image's device tree is written for the BCM4708, but it also runs on units with the newer chips: an RT-AC66U B1 with
+a BCM47094 runs it ([#1](https://github.com/egc112/Broadcom/issues/1)), and flatstik tests b43-next on both of its radios
+([aleferri/b43-next#99](https://github.com/aleferri/b43-next/pull/99)). The kernel's own
+BCM4709 and BCM47094 device trees differ from the BCM4708 one in the serial console's clock and, on the BCM47094, in the
+USB 3 PHY, so on such a unit the serial console and USB 3 may not work right.
+
+Other variants, such as the RT-AC68P, the RT-AC1900P and the other RT-AC68U hardware revisions, are not in OpenWrt's
+list and nobody has reported them to us. Those with a BCM4708 or BCM4709 and two BCM4360 radios (for example the
+RT-AC68U V3 and the RT-AC68P) are the same kind of hardware and will probably work, but that is untested.
+
+**Check before you flash:** this image only runs on a Broadcom BCM4708, BCM4709 or BCM47094 (ARMv7, Cortex-A9). On the
+stock firmware, `cat /proc/cpuinfo` must show `ARMv7` / `CPU architecture: 7`. Later ASUS revisions on a different
+Broadcom platform show ARMv8 and cannot run this image. Make sure you can recover the router (the ASUS mini CFE web
+recovery) before you try.
+
 ## Warning: `nvram commit` can leave the router without Ethernet
 
 OpenWrt's `nvram` tool (`package/utils/nvram`, current main) sometimes writes an NVRAM partition that the kernel

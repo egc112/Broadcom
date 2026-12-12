@@ -2,15 +2,15 @@
 
 > **Status: in OpenWrt main since 2026-12-03** ([openwrt/openwrt#26316](https://github.com/openwrt/openwrt/pull/26316),
 > 5d7eac1ff6 and 94372472e8, merged by Robert Marko), so snapshot builds made after that include it; not in a
-> release yet. Wi-Fi is still experimental (see *Experimental Wi-Fi*).
+> release yet. Wi-Fi is still experimental (see *Wi-Fi*).
 > Tested on one EA6900 v1 that was converted to the **Asus-style (XVortex) CFE** and ran DD-WRT
 > before. Units with the stock Linksys CFE (dual boot) are not tested.
 > **nvram:** to clear `partialboots`, OpenWrt runs an `nvram commit` on every boot of this router. Read
 > [the NVRAM warning](../README.md#warning-nvram-commit-can-leave-the-router-without-ethernet) before upgrading;
 > until [openwrt/openwrt#26981](https://github.com/openwrt/openwrt/pull/26981) is merged, own builds should
 > include the [nvram fix kit](../nvram-fix-kit/).
-> **No wireless in stock OpenWrt.** Both radios work with an experimental driver that is not in OpenWrt
-> yet (see *Experimental Wi-Fi*).
+> **No wireless in stock OpenWrt.** Both radios work with an experimental driver, b43-next, that is not in
+> OpenWrt yet (see *Wi-Fi*).
 > **EA6900 v1 only.** The EA6900 v2 is a different router (MediaTek MT7621) and needs other firmware.
 
 ## Hardware
@@ -22,6 +22,7 @@
 | SoC | Broadcom BCM4708A0 (chip 53010 rev 0), 800 MHz, 2 cores |
 | RAM / flash | 256 MiB / 128 MiB NAND (Spansion S34ML01G1, BCH-8) |
 | Switch | BCM53011 (rev 3): WAN on port 0, LAN 1–4 on ports 1–4 |
+| CPU port | switch port 8, so the switch hangs off `eth2` (not `eth0`); why port 8: [new-device-support.md](../new-device-support.md#the-dts-switch-on-cpu-port-8) |
 | Wireless | **two BCM4360** (AC-PHY, 3x3): 2.4 GHz (nvram `0:devid=0x43A1`) and 5 GHz (`1:devid=0x43A2`), both PCI 14e4:4360, no SPROM: the calibration is in nvram |
 | Front ends | external power amplifiers: 3× Skyworks SE2623L (2.4 GHz), 3× Skyworks SE5003L1 (5 GHz) ([SmallNetBuilder](https://www.smallnetbuilder.com/wireless/wireless-reviews/linksys-ea6900-wireless-ac-router-smart-wi-fi-dual-band-ac1900-reviewed/)) |
 | Antennas | 3 external dual-band antennas, detachable (RP-SMA) |
@@ -82,64 +83,7 @@ firmware does not reset that counter. DD-WRT resets it on every boot, and OpenWr
 | Failsafe: tap Reset or WPS while the logo blinks during boot | works (LAN port 1 only) |
 | sysupgrade, with and without keeping settings | works |
 | Mini CFE web recovery | works (see *Install or recover with the mini CFE*) |
-| **Wireless** | **no**: stock OpenWrt's b43 does not support the BCM4360 (AC-PHY): `b43-phy0 ERROR: FOUND UNSUPPORTED PHY (Analog 12, Type 11 (AC))`; brcmfmac does not support this chip either. Experimental: both radios work with the b43 AC-PHY driver of [aleferri/b43-ac-wip](https://github.com/aleferri/b43-ac-wip), see *Experimental Wi-Fi* |
-
-## Recommended: irqbalance
-
-Install and enable **irqbalance**. The EA6900 has two CPU cores, but OpenWrt does not spread
-interrupts on this target (bcm53xx): Ethernet and both radios are handled by core 0, and core
-1 gets none. With the experimental b43 AC-PHY driver this matters: a busy 5 GHz radio left so
-little time on core 0 for the 2.4 GHz radio that its receive ring overflowed. For 30 to 90
-seconds it then acknowledged nothing, so a client that checked the link disconnected, while
-the beacons kept going out. irqbalance moves one radio to core 1.
-
-The package comes disabled, so enable it after installing:
-
-```sh
-apk add irqbalance            # OpenWrt 24.10: opkg update && opkg install irqbalance
-uci set irqbalance.irqbalance.enabled='1'
-uci commit irqbalance
-service irqbalance restart
-```
-
-Check with `cat /proc/interrupts` after some traffic: the two b43 lines should count on
-different CPUs.
-
-### Images with the CPU on switch port 8
-
-The board support in OpenWrt (openwrt/openwrt#26316) uses switch port 8 as the CPU port,
-so the Ethernet interface the switch hangs off is `eth2` instead of `eth0`. irqbalance places
-the two radios on a core each, but it leaves `eth2` on both cores, which on this router means
-core 0. It judges load by the interrupt count, and `eth2` raises few interrupts even when busy.
-When the 5 GHz radio is also on core 0, a 5 GHz download from a LAN host drops from about 360
-to about 310 Mbit/s. Running irqbalance longer does not change this.
-
-Pinning fixes it. Tell irqbalance to leave the three interrupts alone (the numbers are from
-`/proc/interrupts`; check yours):
-
-```sh
-uci add_list irqbalance.irqbalance.banirq='36'   # eth2
-uci add_list irqbalance.irqbalance.banirq='44'   # b43, 2.4 GHz
-uci add_list irqbalance.irqbalance.banirq='45'   # b43, 5 GHz
-uci commit irqbalance
-service irqbalance restart
-```
-
-and pin them in `/etc/rc.local`, before `exit 0`. This finds them by name and hardware line, so
-it does not depend on the interrupt numbers:
-
-```sh
-# eth2 and the 2.4 GHz radio on core 1, the 5 GHz radio on core 0
-pin() {
-	i=$(awk -v p="$1" '$0 ~ p { sub(":", "", $1); print $1; exit }' /proc/interrupts)
-	[ -n "$i" ] && echo "$2" > /proc/irq/$i/smp_affinity
-}
-pin " eth2$" 2
-pin "GIC-0 163 Level" 2   # 2.4 GHz radio
-pin "GIC-0 169 Level" 1   # 5 GHz radio
-```
-
-With this layout the 5 GHz download is back at about 360 Mbit/s.
+| **Wireless** | **no** in stock OpenWrt: its b43 does not support the BCM4360 (AC-PHY): `b43-phy0 ERROR: FOUND UNSUPPORTED PHY (Analog 12, Type 11 (AC))`; brcmfmac does not support this chip either. Both radios work with [b43-next](https://github.com/aleferri/b43-next), see *Wi-Fi* |
 
 ## Before you start
 
@@ -270,8 +214,8 @@ The EA6900 is in OpenWrt main since 2026-12-03, so no patch is needed:
 
 1. A build tree of OpenWrt main of 2026-12-03 (94372472e8) or later.
 2. `make menuconfig`: Target System **Broadcom BCM47xx/53xx (ARM)**, Subtarget **Generic**,
-   Target Profile **Linksys EA6900**. Add LuCI, `irqbalance` (Utilities; enable it after the first
-   boot, see *Recommended: irqbalance*) and anything else you want.
+   Target Profile **Linksys EA6900**. Add LuCI and anything else you want (the
+   [FA kit](../bcm53xx-performance-kit/) adds irqbalance and switches it on).
 3. `make -j$(nproc)`. The images are in `bin/targets/bcm53xx/generic/`:
    `openwrt-bcm53xx-generic-linksys_ea6900-squashfs.trx` (install/upgrade) and `-initramfs.trx`.
 
@@ -280,21 +224,20 @@ For Wi-Fi and the flow accelerator, apply the [b43-next kit](../b43-next-build-k
 `patches/EA6900.patch` that used to be here, from before the board went into OpenWrt, is in git history
 ([c5c604c](https://github.com/egc112/Broadcom/tree/c5c604c/linksys-ea6900/patches)).
 
-## Experimental Wi-Fi (b43 AC-PHY)
+## Wi-Fi
 
-Both radios run on our test router with Alessio Ferri's experimental b43 AC-PHY driver,
-[aleferri/b43-ac-wip](https://github.com/aleferri/b43-ac-wip), our patches in [b43-ac/](b43-ac/)
-(sources in [b43-ac/PROVENANCE.md](b43-ac/PROVENANCE.md)) and the interrupt settings above. All our
-patches are merged into b43-ac-wip by now, so our build uses its main branch as it is. With a
-WRX36 as the client and a wired LAN host, TCP: 2.4 GHz HT20 (3 streams) about 134 down / 148 up,
-5 GHz VHT80 about 440 down / 394 up Mbit/s, the averages of a 3-hour soak of our current build (a client on
-each band, 2026-11-05) that passed without errors. That build takes the radios' SROM rev 11 values
-from nvram with b43-ac-wip's own bcma/ssb patch, applied as a kernel patch.
+Both radios (BCM4360, AC-PHY) run with Alessio Ferri's [b43-next](https://github.com/aleferri/b43-next), which is
+not in OpenWrt yet ([openwrt/openwrt#26717](https://github.com/openwrt/openwrt/pull/26717)). To build it: OpenWrt
+main of 2026-12-03 or later, which has the board, with the [b43-next kit](../b43-next-build-kit/); add the
+[FA kit](../bcm53xx-performance-kit/) for the flow accelerator. The FA kit also switches irqbalance on, and its
+README has an optional layout for the Wi-Fi and Ethernet interrupts.
 
-The kit that built that image is in git history ([build-kit/ at d07f0a7](https://github.com/egc112/Broadcom/tree/d07f0a7/linksys-ea6900/build-kit)).
-To build it yourself now: OpenWrt main of 2026-12-03 or later, which has the board, with the
-[b43-next kit](../b43-next-build-kit/) with [b43-next](https://github.com/aleferri/b43-next), where b43-ac-wip's
-work continues; add the [FA kit](../bcm53xx-performance-kit/) for the flow accelerator.
+Before b43-next, the EA6900 ran b43-next's predecessor, [aleferri/b43-ac-wip](https://github.com/aleferri/b43-ac-wip):
+with a WRX36 as the client and a wired LAN host, TCP, a 3-hour soak (a client on each band, 2026-11-05) gave
+2.4 GHz HT20 (3 streams) about 134 down / 148 up and 5 GHz VHT80 about 440 down / 394 up Mbit/s, without
+errors. Our patches for b43-ac-wip, all merged there, and the kit that built that image are in git history:
+[b43-ac/ at 64e27ce](https://github.com/egc112/Broadcom/tree/64e27ce/linksys-ea6900/b43-ac) (with its PROVENANCE.md) and
+[build-kit/ at d07f0a7](https://github.com/egc112/Broadcom/tree/d07f0a7/linksys-ea6900/build-kit).
 
 ## Flash layout (Asus-style CFE, as OpenWrt sees it)
 
@@ -307,7 +250,7 @@ work continues; add the [FA kit](../bcm53xx-performance-kit/) for the flow accel
 
 ## Known limitations
 
-* **No wireless in stock OpenWrt** (BCM4360, AC-PHY). Experimental: see *Experimental Wi-Fi*.
+* **No wireless in stock OpenWrt** (BCM4360, AC-PHY). Experimental: see *Wi-Fi*.
 * **USB 3.0 stick present at boot**: its first USB 3.0 link training fails, the xHCI port stays in
   `Link:Polling`, and the stick keeps switching to USB 2.0 and back (`usb usb2-port1: Cannot enable`,
   `error -71`). It sometimes recovers after 30–60 s. Until its power is cut, the stick does not train

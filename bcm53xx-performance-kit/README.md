@@ -147,6 +147,46 @@ interrupt. Check with `cat /sys/class/net/phy*-ap*/queues/rx-0/rps_cpus`: 1 or 2
 Measured on the R6400 v2 (5 GHz VHT80, b43-next, MT6000 client, 2026-11-19): upload 365 to 398 Mbit/s, download
 319 to 349, and no "RX descriptor underrun".
 
+## Optional: a fixed layout for the Wi-Fi and Ethernet interrupts
+
+Without irqbalance, bcm53xx handles Ethernet and both radios on core 0 and core 1 gets none. On the EA6900 a
+busy 5 GHz radio then left so little time for the 2.4 GHz radio that its receive ring overflowed: for 30 to 90
+seconds it acknowledged nothing, and a client that checked the link disconnected. That is why `3-FA-4` switches
+irqbalance on.
+
+irqbalance places the radios on a core each, but it leaves `eth2`, the interface the
+switch hangs off with the CPU on port 8, where it is, which on these routers means core 0. It judges load by the
+interrupt count, and `eth2` raises few interrupts even when busy. When the 5 GHz radio is also on core 0, a 5 GHz
+download from a LAN host loses speed: on the EA6900 it dropped from about 360 to about 310 Mbit/s (b43-ac-wip,
+2026-11). Running irqbalance longer does not change this.
+
+A fixed layout avoids it. Tell irqbalance to leave the three interrupts alone (the numbers are from
+`/proc/interrupts`; check yours):
+
+```sh
+uci add_list irqbalance.irqbalance.banirq='36'   # eth2
+uci add_list irqbalance.irqbalance.banirq='44'   # b43, 2.4 GHz
+uci add_list irqbalance.irqbalance.banirq='45'   # b43, 5 GHz
+uci commit irqbalance
+service irqbalance restart
+```
+
+and pin them in `/etc/rc.local`, before `exit 0`. This finds them by name and hardware line, so it does not
+depend on the interrupt numbers (the lines are the EA6900's; check yours in `/proc/interrupts`):
+
+```sh
+# eth2 and the 2.4 GHz radio on core 1, the 5 GHz radio on core 0
+pin() {
+	i=$(awk -v p="$1" '$0 ~ p { sub(":", "", $1); print $1; exit }' /proc/interrupts)
+	[ -n "$i" ] && echo "$2" > /proc/irq/$i/smp_affinity
+}
+pin " eth2$" 2
+pin "GIC-0 163 Level" 2   # 2.4 GHz radio
+pin "GIC-0 169 Level" 1   # 5 GHz radio
+```
+
+With this layout the EA6900's 5 GHz download was back at about 360 Mbit/s.
+
 ## GRO off for software flow offloading
 
 **In short:** with software flow offloading, switching GRO off on the WAN switch port makes downloads through the

@@ -35,7 +35,7 @@ Earlier versions: the
 [kit of 2026-11-25](https://github.com/egc112/Broadcom/tree/189dc0e/b43-next-build-kit), the
 [kit of 2026-11-22](https://github.com/egc112/Broadcom/tree/499c3ea/b43-next-build-kit), the EA6900 kit
 (b43-ac-wip, [last version](https://github.com/egc112/Broadcom/tree/d07f0a7/linksys-ea6900/build-kit)) and the
-R6400 patch series in [b43-80211n](../b43-80211n/).
+R6400 patch series in [b43-80211n](https://github.com/egc112/Broadcom/tree/3707550/b43-80211n).
 
 ## Contents
 

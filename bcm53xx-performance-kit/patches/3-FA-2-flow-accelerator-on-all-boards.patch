@@ -1,6 +1,6 @@
 diff --git a/target/linux/bcm53xx/patches-6.18/377-ARM-dts-BCM5301X-add-port-5-back-for-the-flow-accelerator.patch b/target/linux/bcm53xx/patches-6.18/377-ARM-dts-BCM5301X-add-port-5-back-for-the-flow-accelerator.patch
 new file mode 100644
-index 0000000000..171c5e60e0
+index 0000000000..d7b14162e6
 --- /dev/null
 +++ b/target/linux/bcm53xx/patches-6.18/377-ARM-dts-BCM5301X-add-port-5-back-for-the-flow-accelerator.patch
 @@ -0,0 +1,436 @@
@@ -197,7 +197,7 @@ index 0000000000..171c5e60e0
 + 		port@7 {
 +--- a/arch/arm/boot/dts/broadcom/bcm4709-asus-rt-ac3200.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm4709-asus-rt-ac3200.dts
-+@@ -149,7 +149,10 @@
++@@ -147,7 +147,10 @@
 + 		};
 + 
 + 		port@5 {
@@ -278,7 +278,7 @@ index 0000000000..171c5e60e0
 + 				full-duplex;
 +--- a/arch/arm/boot/dts/broadcom/bcm4709-tplink-archer-c9-v1.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm4709-tplink-archer-c9-v1.dts
-+@@ -148,7 +148,10 @@
++@@ -151,7 +151,10 @@
 + 		};
 + 
 + 		port@5 {
@@ -292,7 +292,7 @@ index 0000000000..171c5e60e0
 + 		port@7 {
 +--- a/arch/arm/boot/dts/broadcom/bcm47094-asus-rt-ac3100.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm47094-asus-rt-ac3100.dts
-+@@ -36,7 +36,10 @@
++@@ -34,7 +34,10 @@
 + &srab {
 + 	ports {
 + 		port@5 {
@@ -306,7 +306,7 @@ index 0000000000..171c5e60e0
 + };
 +--- a/arch/arm/boot/dts/broadcom/bcm47094-asus-rt-ac5300.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm47094-asus-rt-ac5300.dts
-+@@ -155,7 +155,10 @@
++@@ -153,7 +153,10 @@
 + 		};
 + 
 + 		port@5 {
@@ -358,7 +358,7 @@ index 0000000000..171c5e60e0
 + 				speed = <1000>;
 +--- a/arch/arm/boot/dts/broadcom/bcm47094-luxul-abr-4500.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm47094-luxul-abr-4500.dts
-+@@ -119,7 +119,10 @@
++@@ -118,7 +118,10 @@
 + 		};
 + 
 + 		port@5 {
@@ -372,7 +372,7 @@ index 0000000000..171c5e60e0
 + 		port@7 {
 +--- a/arch/arm/boot/dts/broadcom/bcm47094-luxul-xap-1610.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm47094-luxul-xap-1610.dts
-+@@ -103,7 +103,10 @@
++@@ -102,7 +102,10 @@
 + 		};
 + 
 + 		port@5 {
@@ -386,7 +386,7 @@ index 0000000000..171c5e60e0
 + 		port@7 {
 +--- a/arch/arm/boot/dts/broadcom/bcm47094-luxul-xbr-4500.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm47094-luxul-xbr-4500.dts
-+@@ -119,7 +119,10 @@
++@@ -118,7 +118,10 @@
 + 		};
 + 
 + 		port@5 {
@@ -400,7 +400,7 @@ index 0000000000..171c5e60e0
 + 		port@7 {
 +--- a/arch/arm/boot/dts/broadcom/bcm47094-luxul-xwr-3150-v1.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm47094-luxul-xwr-3150-v1.dts
-+@@ -150,7 +150,10 @@
++@@ -149,7 +149,10 @@
 + 		};
 + 
 + 		port@5 {

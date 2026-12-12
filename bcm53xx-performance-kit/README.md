@@ -26,6 +26,12 @@ with its EA6900 parts.
 2026-12-04: OpenWrt main moved to Linux 6.18.66, which has Florian Fainelli's 2 Gbit/s fixes (080/081): they are gone
 from `3-FA-1`, as from #26789, and the kit's kernel patches are refreshed for 6.18.66. The kit now needs main with
 6.18.66 (2026-12-03 22:52, b37e338a57) or later.
+2026-12-12: OpenWrt main moved to Linux 6.18.67 (8966964a68), and `3-FA-1` (#26789 at 7091df4269) no longer
+applied. `3-FA-1` is now that PR rebased onto 8966964a68 (#26789 at 896e5157b4), every commit refreshed, with one change in content: 6.18.67
+takes the destination address after a prepended tag for the link-local check in tag_brcm's `brcm_tag_rcv_ll()`,
+and 725 adds its CPU port condition to that check. On 6.18.67 the old 725 would have applied, with fuzz, to the same
+line in another function. 760 (PPPoE) is part of #26789 now, so `3-FA-3` is gone, and the RT-N18U's 384 is folded
+into its 379, as in the PR. `3-FA-2` is refreshed (line numbers only). The kit needs main with 6.18.67 or later.
 
 ## Before you flash: a risk of bricking
 
@@ -62,9 +68,8 @@ If you try the kit on another board, please report what you see, working or not,
 
 | File | What |
 |---|---|
-| `patches/3-FA-1-flow-accelerator-openwrt-26789.patch` | [openwrt/openwrt#26789](https://github.com/openwrt/openwrt/pull/26789) at e124ccf5d7, now with its EA6900 parts again: port 8 as the CPU port (376, strrs, formerly #25131), bcm53xx packet steering on the user ports' conduit, moving ports between CPU ports (703, Rosen Penev, with strrs's bridge-address checks), the FA driver (our 721-731, strrs's 750-759), strrs's preinit hook that switches the FA's tag on (`/lib/preinit/99_20_flow_accel`), b53 finding the FA by the chip id (762), the RT-N18U (379, 382, 384, strrs), the EA6900's port 5 for the traps (329) and the WAN MAC from nvram on the EA6900 and R6400 (383) |
+| `patches/3-FA-1-flow-accelerator-openwrt-26789.patch` | [openwrt/openwrt#26789](https://github.com/openwrt/openwrt/pull/26789) at 896e5157b4, on main 8966964a68 (Linux 6.18.67): port 8 as the CPU port (376, strrs, formerly #25131), bcm53xx packet steering on the user ports' conduit, moving ports between CPU ports (703, Rosen Penev, with strrs's bridge-address checks), the FA driver (our 721-731, strrs's 750-759), strrs's preinit hook that switches the FA's tag on (`/lib/preinit/99_20_flow_accel`), b53 finding the FA by the chip id (762), the RT-N18U (379, 382, strrs), the EA6900's port 5 for the traps (329), the WAN MAC from nvram on the EA6900 and R6400 (383) and PPPoE kept in software (760) |
 | `patches/3-FA-2-flow-accelerator-on-all-boards.patch` | kit only: 377, port 5 back as a second CPU port on 32 boards; without it only the RT-N18U and the EA6900 get the FA |
-| `patches/3-FA-3-keep-pppoe-off-the-flow-accelerator.patch` | kit only: 760, connections over PPPoE stay in software |
 | `patches/3-FA-4-irqbalance-enable.patch` | switches irqbalance on when it is installed (the package installs disabled) |
 | `patches/3-FA-5-wifi-rps-hotplug.patch` | a hotplug script that switches RPS on for the Wi-Fi AP interfaces, see [below](#rps-on-for-the-wi-fi-interfaces) |
 | `patches/3-FA-7-packet-steering-interrupt-cpu.patch` | packet steering with software offloading hands `eth2`'s packets to the CPU that does not take its interrupt, instead of always to CPU1: the second commit of [openwrt/openwrt#26806](https://github.com/openwrt/openwrt/pull/26806), in #26789's form |
@@ -74,7 +79,7 @@ If you try the kit on another board, please report what you see, working or not,
 
 ## Build
 
-Tested on OpenWrt main 194f70d6fd (2026-11-23).
+Applies to OpenWrt main 4c0619be56 (2026-12-12, Linux 6.18.67); see [Tested](#tested).
 
     git clone https://git.openwrt.org/openwrt/openwrt.git && cd openwrt
     /path/to/nvram-fix-kit/apply.sh .            # always, and first
@@ -84,8 +89,8 @@ Tested on OpenWrt main 194f70d6fd (2026-11-23).
     make defconfig && make -j$(nproc)
 
 **By hand instead of `apply.sh`:** `patch -p1 < file` for each patch in name order, then add the diffconfig
-lines to `.config`. The kit needs OpenWrt main with Linux 6.18.66 (2026-12-03 22:52, b37e338a57, or later): 080/081 are in
-that kernel, and 329 and 383 change the EA6900 device tree. With all kits
+lines to `.config`. The kit needs OpenWrt main with Linux 6.18.67 (2026-12-12, 8966964a68, or later): the kernel patches are
+refreshed for it, and 725 follows its change to tag_brcm. With all kits
 copied into one folder, every `*.patch` in name order gives the same tree as the three `apply.sh` runs.
 
 The diffconfig builds all bcm53xx devices (`CONFIG_TARGET_ALL_PROFILES`). For a single device, select it in
@@ -127,7 +132,7 @@ flowtable (both directions), and conntrack shows them as `[OFFLOAD]`, not `[HW_O
 nothing does it by itself. A bridged port cannot move alone; b53 refuses with `EBUSY` (703, strrs), because the
 bridge's address can reach the CPU through one CPU port only. A standalone port such as the WAN can move when it
 has a MAC address of its own in the device tree; otherwise it would take its new conduit's address, which is the
-LAN's, and that move is refused too. The RT-N18U, R6400 and EA6900 (382-384) and several boards in Linux itself
+LAN's, and that move is refused too. The RT-N18U, R6400 and EA6900 (382, 383) and several boards in Linux itself
 have that address.
 
 Limits: Wi-Fi traffic is not accelerated (the radios do not sit behind port 8); PPPoE and NAT66 stay in software;
@@ -315,8 +320,8 @@ The third kit is now the nvram fix kit, which every build needs. The numbers in 
 `2-` b43-next, `3-` FA) give the order in which the kits must be applied, also when all patches are applied from
 one folder in name order.
 
-**#26789 as it is.** `3-FA-1` is the PR at e124ccf5d7 without changes; only the line numbers of 329 and 383 follow
-the EA6900 device tree as it was merged. From 2026-11-23 to 2026-12-03 the PR's EA6900 parts (329 and the EA6900
+**#26789 as it is.** `3-FA-1` is the PR at 896e5157b4, rebased onto main 8966964a68 for Linux 6.18.67: every
+commit refreshed, and 725 adapted to 6.18.67's tag_brcm (see the top of this page). From 2026-11-23 to 2026-12-03 the PR's EA6900 parts (329 and the EA6900
 half of 383) were a separate `3-FA-6-EA6900.patch`, so that the kit applied without the board. Everything of the
 kit's own comes on top, as separate patches.
 
@@ -382,6 +387,17 @@ gets its own device packages; LuCI and irqbalance on top. No Wi-Fi driver of its
 and our parked ARL guard for the conduit move (strrs's checks in 703 remove what triggered it).
 
 ## Tested
+
+**2026-12-12, OpenWrt main 4c0619be56 (Linux 6.18.67)**: the nvram fix, b43-next (pinned at 44694c91f7) and FA kits
+apply with their `apply.sh`; every kernel patch of the three applies to 6.18.67 without offsets or fuzz in the
+bcm53xx patches, 725 in `brcm_tag_rcv_ll()`; with `3-FA-1` alone, on main 8966964a68, the kernel builds and the 70
+Northstar DTBs give the same `W=1` warnings as without it.
+
+**2026-12-12, flashed**: these kit files with the b43-next kit, built on OpenWrt main 4c0619be56 (Linux 6.18.67),
+on the R6400 v2: IPv4 routed 917 Mbit/s up, 941 down, IPv6 routed 935 both ways, flows in `[HW_OFFLOAD]` and the CPU
+90-100 % idle; after closed connections (FIN/RST, IPv4 and IPv6) no hardware entries are left after 3 s; bridged
+between lan1 and lan2 (725) 922/942 at 95 % idle, TTL 1 pings answered, and the trapped frames of short TCP
+connections arrive on port 5 while every connection completes.
 
 **2026-12-04, flashed**: these kit files with the b43-next kit, built on OpenWrt main 22c74e201c (Linux 6.18.66),
 on the R6400 v1 and v2:
@@ -478,8 +494,8 @@ regular one. None of our routers is one.
 
 | Part | Author | Based on |
 |---|---|---|
-| `3-FA-1` | Erik Conijn; Semih Baskan (strrs) for 376, 379, 382, 384, 750-759, the preinit hook and the checks in 703; Rosen Penev for 703 | register map and table formats from Broadcom's `et` driver (ISC license, router GPL source releases), b53's own register definitions, and measurements on the routers; see [northstar-fa/PROVENANCE.md](../northstar-fa/PROVENANCE.md) |
-| `3-FA-2`, `3-FA-3` | Erik Conijn | as above |
+| `3-FA-1` | Erik Conijn; Semih Baskan (strrs) for 376, 379, 382, 750-759, the preinit hook and the checks in 703; Rosen Penev for 703 | register map and table formats from Broadcom's `et` driver (ISC license, router GPL source releases), b53's own register definitions, and measurements on the routers; see [northstar-fa/PROVENANCE.md](../northstar-fa/PROVENANCE.md) |
+| `3-FA-2` | Erik Conijn | as above |
 | `3-FA-4`, `3-FA-5`, `3-FA-7`, `diffconfig`, `apply.sh`, `gro-off.sh` | Erik Conijn | OpenWrt's own scripts and package configuration, measurements on the routers |
 
 The only Broadcom-derived code is the flow accelerator driver (`bgmac-fa.c`, patch 723 and later), which keeps

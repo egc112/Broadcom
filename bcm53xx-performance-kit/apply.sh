@@ -2,8 +2,8 @@
 # apply.sh <openwrt tree>: apply this kit's patches in order and add its diffconfig to the tree's .config.
 # Works from the kit folder (patches/, diffconfig) and from one flat folder with all kits, where this script
 # is <n>-<Kit>-kit-apply.sh next to <n>-<Kit>-<m>-*.patch and <n>-<Kit>-kit-diffconfig.
-# Needs OpenWrt main with Linux 6.18.66 (since 2026-12-03, commit b37e338a57): 080/081 are in that kernel, and 329
-# and 383 change the EA6900 device tree.
+# Needs OpenWrt main with Linux 6.18.67 (since 2026-12-12, commit 8966964a68): the kernel patches are refreshed for
+# it, and 725 follows its change to tag_brcm.
 # Then: ./scripts/feeds update -a && ./scripts/feeds install -a && make defconfig && make
 set -e
 T=${1:?usage: apply.sh <openwrt tree>}

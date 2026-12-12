@@ -1,3 +1,111 @@
+diff --git a/target/linux/bcm53xx/base-files/lib/preinit/99_20_flow_accel b/target/linux/bcm53xx/base-files/lib/preinit/99_20_flow_accel
+new file mode 100644
+index 0000000000..006c93e5b3
+--- /dev/null
++++ b/target/linux/bcm53xx/base-files/lib/preinit/99_20_flow_accel
+@@ -0,0 +1,102 @@
++# The flow accelerator in front of switch port 8 works only with the
++# prepended Broadcom tag, and the tag can change only while no port of
++# the switch is up. The switch boots with the regular tag; switch it
++# here, before the network starts, when hardware flow offloading is on.
++
++flow_accel_log() {
++	echo "flow accelerator tag: $*" > /dev/kmsg
++}
++
++# The values firewall4 takes as true
++flow_accel_option() {
++	case "$(uci -q get "firewall.@defaults[0].$1")" in
++	1|on|true|yes) return 0 ;;
++	esac
++	return 1
++}
++
++# Take the conduits down and the switch to tagger $1; $err says why not
++flow_accel_retag() {
++	for c in $conduits; do
++		ip link set dev "$c" down
++	done
++	for c in $conduits; do
++		t=/sys/class/net/$c/dsa/tagging
++		[ "$(cat "$t")" = "$1" ] && continue
++		err=$({ echo "$1" > "$t"; } 2>&1) || return 1
++	done
++}
++
++flow_accel_restore() {
++	for c in $conduits; do
++		case " $up " in
++		*" $c "*) ip link set dev "$c" up ;;
++		*) ip link set dev "$c" down ;;
++		esac
++	done
++}
++
++flow_accel_tag() (
++	flow_accel_option flow_offloading || exit 0
++	flow_accel_option flow_offloading_hw || exit 0
++
++	conduits=
++	up=
++	n=0
++	for t in /sys/class/net/*/dsa/tagging; do
++		[ -e "$t" ] || continue
++		c=${t%/dsa/tagging}
++		c=${c##*/}
++		case "$(cat "$t")" in
++		brcm-prepend)
++			flow_accel_log "$c uses brcm-prepend already"
++			exit 0
++			;;
++		brcm)
++			conduits="$conduits $c"
++			n=$((n + 1))
++			[ $(($(cat "/sys/class/net/$c/flags") & 1)) = 1 ] &&
++				up="$up $c"
++			;;
++		esac
++	done
++
++	case $n in
++	0)
++		flow_accel_log "no switch with the brcm tag"
++		exit 0
++		;;
++	1)
++		flow_accel_log "${conduits# } is the only CPU port," \
++			"the traps need a second one; keeping brcm"
++		exit 0
++		;;
++	esac
++
++	if ! flow_accel_retag brcm-prepend; then
++		flow_accel_log "the switch refused brcm-prepend" \
++			"(${err##*: }); keeping brcm"
++		flow_accel_retag brcm
++		flow_accel_restore
++		exit 0
++	fi
++
++	# Opening the conduit on port 8 starts the accelerator, and fails
++	# if it does not start
++	for c in $conduits; do
++		err=$(ip link set dev "$c" up 2>&1) && continue
++		flow_accel_log "$c did not open with brcm-prepend" \
++			"(${err##*: }); back to brcm"
++		flow_accel_retag brcm ||
++			flow_accel_log "brcm refused too (${err##*: }); turn" \
++				"hardware flow offloading off in failsafe mode"
++		flow_accel_restore
++		exit 0
++	done
++
++	flow_accel_restore
++	flow_accel_log "switched$conduits to brcm-prepend" \
++		"for hardware flow offloading"
++)
++
++boot_hook_add preinit_main flow_accel_tag
 diff --git a/target/linux/bcm53xx/base-files/usr/libexec/platform/packet-steering.sh b/target/linux/bcm53xx/base-files/usr/libexec/platform/packet-steering.sh
 index ea0894d58b..73756d4d52 100755
 --- a/target/linux/bcm53xx/base-files/usr/libexec/platform/packet-steering.sh
@@ -50,10 +158,10 @@ index ea0894d58b..73756d4d52 100755
  fi
 diff --git a/target/linux/bcm53xx/patches-6.18/329-ARM-dts-BCM5301X-EA6900-add-port-5-for-the-flow-accelerator-traps.patch b/target/linux/bcm53xx/patches-6.18/329-ARM-dts-BCM5301X-EA6900-add-port-5-for-the-flow-accelerator-traps.patch
 new file mode 100644
-index 0000000000..834d43fe38
+index 0000000000..81118b258c
 --- /dev/null
 +++ b/target/linux/bcm53xx/patches-6.18/329-ARM-dts-BCM5301X-EA6900-add-port-5-for-the-flow-accelerator-traps.patch
-@@ -0,0 +1,32 @@
+@@ -0,0 +1,46 @@
 +From 1cf984275e087fe4357b9ad890641772a98f5bc1 Mon Sep 17 00:00:00 2001
 +From: Erik Conijn <egc112@msn.com>
 +Date: Sat, 14 Nov 2026 13:44:04 +0100
@@ -66,15 +174,29 @@ index 0000000000..834d43fe38
 +regular tag; the bcm53xx preinit hook moves it to the prepended tag
 +when flow offloading and hardware flow offloading are both on.
 +
++gmac0, the conduit behind port 5, is enabled here and does not rely on
++bcm-ns.dtsi enabling every GMAC.
++
 +Assisted-by: Claude:claude-opus-5-5
 +Signed-off-by: Erik Conijn <egc112@msn.com>
 +---
-+ arch/arm/boot/dts/broadcom/bcm4708-linksys-ea6900.dts | 5 ++++-
-+ 1 file changed, 4 insertions(+), 1 deletion(-)
++ arch/arm/boot/dts/broadcom/bcm4708-linksys-ea6900.dts | 9 ++++++++-
++ 1 file changed, 8 insertions(+), 1 deletion(-)
 +
 +--- a/arch/arm/boot/dts/broadcom/bcm4708-linksys-ea6900.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm4708-linksys-ea6900.dts
-+@@ -141,7 +141,10 @@
++@@ -109,6 +109,10 @@
++ 	status = "okay";
++ };
++ 
+++&gmac0 {
+++	status = "okay";
+++};
+++
++ &gmac2 {
++ 	status = "okay";
++ 
++@@ -141,7 +145,10 @@
 + 		};
 + 
 + 		port@5 {
@@ -88,10 +210,10 @@ index 0000000000..834d43fe38
 + 		port@7 {
 diff --git a/target/linux/bcm53xx/patches-6.18/376-ARM-dts-BCM5301X-use-IMP0-port-8-as-the-CPU-port.patch b/target/linux/bcm53xx/patches-6.18/376-ARM-dts-BCM5301X-use-IMP0-port-8-as-the-CPU-port.patch
 new file mode 100644
-index 0000000000..66090cecaa
+index 0000000000..d7081bdd1f
 --- /dev/null
 +++ b/target/linux/bcm53xx/patches-6.18/376-ARM-dts-BCM5301X-use-IMP0-port-8-as-the-CPU-port.patch
-@@ -0,0 +1,1305 @@
+@@ -0,0 +1,1362 @@
 +From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 +From: Semih Baskan <strst.gs@gmail.com>
 +Date: Tue, 13 Oct 2026 00:00:00 +0300
@@ -124,10 +246,18 @@ index 0000000000..66090cecaa
 +  the address the old conduit read from nvram.
 +- The Archer C5 V2 and C9 V1 have no nvram partition. gmac2 reads the
 +  label MAC from their default-mac partition: a 32-bit length of 6,
-+  then the MAC at offset 8, the layout the vendor firmware reads.
++  then the MAC at offset 8, the layout the vendor firmware reads. On
++  the C9 V1 the wan port gets the next address, as in the vendor
++  firmware.
 +
 +The SR400ac and the R7900 get no cell, and bgmac reads et2macaddr from
 +nvram; on the Tenda AC9 port 8 is gmac0, which reads et0macaddr.
++
++On the RT-AC87U and the Luxul boards gmac0 held the same cell gmac2 now
++takes; on the RT-AC3100, RT-AC3200 and RT-AC5300 gmac0 and gmac1 held
++cells of that node, and on the RT-AC88U gmac1 did. Those gmacs are
++disabled along with their switch ports, so the address sits on one
++interface.
 +
 +If a new node does not start on the nvram header, brcm_nvram fails to
 +probe and gmac2 waits for its cell forever, so the board has no
@@ -157,11 +287,11 @@ index 0000000000..66090cecaa
 +Board                     CPU port          Conduit
 +Asus RT-AC56U             5 -> 8            eth0 -> eth2
 +Asus RT-AC68U             5 -> 8            eth0 -> eth2
-+Asus RT-AC3100            5, 7, 8 -> 8      eth0 -> eth2
-+Asus RT-AC3200            5, 7, 8 -> 8      eth0 -> eth2
-+Asus RT-AC5300            5, 7, 8 -> 8      eth0 -> eth2
-+Asus RT-AC87U             7 -> 8            eth1 -> eth2
-+Asus RT-AC88U             7, 8 -> 8         eth0 -> eth1
++Asus RT-AC3100            5, 7, 8 -> 8      eth0 -> eth0
++Asus RT-AC3200            5, 7, 8 -> 8      eth0 -> eth0
++Asus RT-AC5300            5, 7, 8 -> 8      eth0 -> eth0
++Asus RT-AC87U             7 -> 8            eth1 -> eth1
++Asus RT-AC88U             7, 8 -> 8         eth0 -> eth0
 +Asus RT-N18U              5 -> 8            eth0 -> eth2
 +Buffalo WZR-600DHP2       5 -> 8            eth0 -> eth2
 +Buffalo WZR-900DHP        5 -> 8            eth0 -> eth2
@@ -169,10 +299,10 @@ index 0000000000..66090cecaa
 +Buffalo WXR-1900DHP       5 -> 8            eth0 -> eth2
 +Linksys EA6300 V1         5 -> 8            eth0 -> eth2
 +Linksys EA6500 V2         5 -> 8            eth0 -> eth2
-+Luxul ABR-4500 V1         5 -> 8            eth0 -> eth2
-+Luxul XAP-1610 V1         5 -> 8            eth0 -> eth2
-+Luxul XBR-4500 V1         5 -> 8            eth0 -> eth2
-+Luxul XWR-3150 V1         5 -> 8            eth0 -> eth2
++Luxul ABR-4500 V1         5 -> 8            eth0 -> eth1
++Luxul XAP-1610 V1         5 -> 8            eth0 -> eth1
++Luxul XBR-4500 V1         5 -> 8            eth0 -> eth1
++Luxul XWR-3150 V1         5 -> 8            eth0 -> eth1
 +Meraki MR26               5 -> 8            eth0 -> eth0
 +Meraki MR32               5 -> 8            eth0 -> eth0
 +Netgear R6250 V1          5 -> 8            eth0 -> eth2
@@ -187,13 +317,14 @@ index 0000000000..66090cecaa
 +TP-Link Archer C9 V1      5 -> 8            eth0 -> eth2
 +
 +Where more than one CPU port was enabled, DSA picked the first one. With
-+gmac0 disabled on the RT-AC88U, its gmac2 is eth1. The MR26 and MR32
-+enable only gmac2, which keeps the conduit at eth0. The R7900 had no DSA
-+ports before, since its switch was never enabled. On the Tenda AC9
-+(BCM53573) port 8 is wired to gmac0. The RT-AC87U also moves its QTN link
-+to port 5, where the Quantenna chip is wired, and disables the unused
-+port 4. The R6400 V2 device tree includes the R6400 V1 file and gets the
-+same change.
++the gmacs above disabled, gmac2 is eth0 on the RT-AC3100, RT-AC3200,
++RT-AC5300 and RT-AC88U, and eth1 on the RT-AC87U and the Luxul boards,
++where gmac1 stays. The MR26 and MR32 enable only gmac2, which keeps the
++conduit at eth0. The R7900 had no DSA ports before, since its switch was
++never enabled. On the Tenda AC9 (BCM53573) port 8 is wired to gmac0. The
++RT-AC87U also moves its QTN link to port 5, where the Quantenna chip is
++wired, and disables the unused port 4. The R6400 V2 device tree includes
++the R6400 V1 file and gets the same change.
 +
 +Tested only on an Asus RT-N18U (BCM53011 rev 5) on the 6.18 kernel,
 +across two boots, with a second router as the tagged-link peer and PPPoE
@@ -225,25 +356,25 @@ index 0000000000..66090cecaa
 + .../broadcom/bcm47081-buffalo-wzr-600dhp2.dts | 20 ++++++++---
 + .../broadcom/bcm47081-buffalo-wzr-900dhp.dts  | 20 ++++++++---
 + .../broadcom/bcm47081-tplink-archer-c5-v2.dts | 25 +++++++++++---
-+ .../dts/broadcom/bcm4709-asus-rt-ac3200.dts   | 10 +++++-
-+ .../dts/broadcom/bcm4709-asus-rt-ac87u.dts    | 21 +++++++++---
++ .../dts/broadcom/bcm4709-asus-rt-ac3200.dts   | 16 ++++++---
++ .../dts/broadcom/bcm4709-asus-rt-ac87u.dts    | 20 ++++++++---
 + .../broadcom/bcm4709-buffalo-wxr-1900dhp.dts  | 20 ++++++++---
 + .../dts/broadcom/bcm4709-netgear-r7000.dts    | 20 ++++++++---
 + .../dts/broadcom/bcm4709-netgear-r7900.dts    | 34 +++++++++++++++++++
-+ .../broadcom/bcm4709-tplink-archer-c9-v1.dts  | 25 +++++++++++---
-+ .../dts/broadcom/bcm47094-asus-rt-ac3100.dts  | 10 +++++-
++ .../broadcom/bcm4709-tplink-archer-c9-v1.dts  | 30 +++++++++++++---
++ .../dts/broadcom/bcm47094-asus-rt-ac3100.dts  | 16 ++++++---
 + .../dts/broadcom/bcm47094-asus-rt-ac3100.dtsi |  6 +---
-+ .../dts/broadcom/bcm47094-asus-rt-ac5300.dts  | 10 +++++-
-+ .../dts/broadcom/bcm47094-asus-rt-ac88u.dts   |  2 +-
-+ .../dts/broadcom/bcm47094-luxul-abr-4500.dts  | 11 +++---
-+ .../dts/broadcom/bcm47094-luxul-xap-1610.dts  | 11 +++---
-+ .../dts/broadcom/bcm47094-luxul-xbr-4500.dts  | 11 +++---
-+ .../broadcom/bcm47094-luxul-xwr-3150-v1.dts   | 11 +++---
++ .../dts/broadcom/bcm47094-asus-rt-ac5300.dts  | 16 ++++++---
++ .../dts/broadcom/bcm47094-asus-rt-ac88u.dts   |  5 ++-
++ .../dts/broadcom/bcm47094-luxul-abr-4500.dts  | 10 +++---
++ .../dts/broadcom/bcm47094-luxul-xap-1610.dts  | 10 +++---
++ .../dts/broadcom/bcm47094-luxul-xbr-4500.dts  | 10 +++---
++ .../broadcom/bcm47094-luxul-xwr-3150-v1.dts   | 10 +++---
 + .../boot/dts/broadcom/bcm47094-phicomm-k3.dts | 11 +++---
 + .../boot/dts/broadcom/bcm47189-tenda-ac9.dts  | 13 +++++++
 + .../dts/broadcom/bcm53015-meraki-mr26.dts     | 21 ++++--------
 + .../dts/broadcom/bcm53016-meraki-mr32.dts     | 19 ++++-------
-+ 31 files changed, 362 insertions(+), 146 deletions(-)
++ 31 files changed, 369 insertions(+), 160 deletions(-)
 +
 +--- a/arch/arm/boot/dts/broadcom/bcm4708-asus-rt-ac56u.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm4708-asus-rt-ac56u.dts
@@ -806,7 +937,19 @@ index 0000000000..66090cecaa
 + 
 +--- a/arch/arm/boot/dts/broadcom/bcm4709-asus-rt-ac3200.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm4709-asus-rt-ac3200.dts
-+@@ -95,7 +95,7 @@
++@@ -85,17 +85,15 @@
++ };
++ 
++ &gmac0 {
++-	nvmem-cells = <&et0macaddr 0>;
++-	nvmem-cell-names = "mac-address";
+++	status = "disabled";
++ };
++ 
++ &gmac1 {
++-	nvmem-cells = <&et0macaddr 1>;
++-	nvmem-cell-names = "mac-address";
+++	status = "disabled";
 + };
 + 
 + &gmac2 {
@@ -815,7 +958,7 @@ index 0000000000..66090cecaa
 + 	nvmem-cell-names = "mac-address";
 + };
 + 
-+@@ -147,6 +147,14 @@
++@@ -147,6 +145,14 @@
 + 		port@4 {
 + 			label = "lan1";
 + 		};
@@ -832,19 +975,18 @@ index 0000000000..66090cecaa
 + 
 +--- a/arch/arm/boot/dts/broadcom/bcm4709-asus-rt-ac87u.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm4709-asus-rt-ac87u.dts
-+@@ -85,6 +85,11 @@
-+ 	nvmem-cell-names = "mac-address";
++@@ -81,6 +81,10 @@
 + };
 + 
-++&gmac2 {
-++	nvmem-cells = <&et1macaddr 0>;
-++	nvmem-cell-names = "mac-address";
++ &gmac0 {
+++	status = "disabled";
 ++};
 ++
-+ &usb2 {
-+ 	vbus-supply = <&usb_power>;
+++&gmac2 {
++ 	nvmem-cells = <&et1macaddr 0>;
++ 	nvmem-cell-names = "mac-address";
 + };
-+@@ -120,15 +125,23 @@
++@@ -120,15 +124,23 @@
 + 			label = "lan3";
 + 		};
 + 
@@ -1006,19 +1148,28 @@ index 0000000000..66090cecaa
 ++};
 +--- a/arch/arm/boot/dts/broadcom/bcm4709-tplink-archer-c9-v1.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm4709-tplink-archer-c9-v1.dts
-+@@ -118,6 +118,11 @@
++@@ -118,12 +118,20 @@
 + 	vbus-supply = <&usb3_power>;
 + };
 + 
 ++&gmac2 {
-++	nvmem-cells = <&macaddr_default_mac_8>;
+++	nvmem-cells = <&macaddr_default_mac_8 0>;
 ++	nvmem-cell-names = "mac-address";
 ++};
 ++
 + &srab {
 + 	status = "okay";
 + 
-+@@ -143,14 +148,10 @@
++ 	ports {
++ 		port@0 {
++ 			label = "wan";
+++
+++			nvmem-cells = <&macaddr_default_mac_8 1>;
+++			nvmem-cell-names = "mac-address";
++ 		};
++ 
++ 		port@1 {
++@@ -143,14 +151,10 @@
 + 		};
 + 
 + 		port@5 {
@@ -1034,7 +1185,7 @@ index 0000000000..66090cecaa
 + 			status = "disabled";
 + 		};
 + 	};
-+@@ -170,6 +171,20 @@
++@@ -170,6 +174,22 @@
 + 		partition-file-system {
 + 			linux,rootfs;
 + 		};
@@ -1048,7 +1199,9 @@ index 0000000000..66090cecaa
 ++				#size-cells = <1>;
 ++
 ++				macaddr_default_mac_8: macaddr@8 {
+++					compatible = "mac-base";
 ++					reg = <0x8 0x6>;
+++					#nvmem-cell-cells = <1>;
 ++				};
 ++			};
 ++		};
@@ -1073,7 +1226,19 @@ index 0000000000..66090cecaa
 + 		port@8 {
 +--- a/arch/arm/boot/dts/broadcom/bcm47094-asus-rt-ac3100.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm47094-asus-rt-ac3100.dts
-+@@ -29,6 +29,14 @@
++@@ -19,16 +19,22 @@
++ };
++ 
++ &gmac0 {
++-	nvmem-cells = <&et0macaddr 0>;
++-	nvmem-cell-names = "mac-address";
+++	status = "disabled";
++ };
++ 
++ &gmac1 {
++-	nvmem-cells = <&et0macaddr 1>;
++-	nvmem-cell-names = "mac-address";
+++	status = "disabled";
 + };
 + 
 + &gmac2 {
@@ -1091,7 +1256,13 @@ index 0000000000..66090cecaa
 ++};
 +--- a/arch/arm/boot/dts/broadcom/bcm47094-asus-rt-ac88u.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm47094-asus-rt-ac88u.dts
-+@@ -103,7 +103,7 @@
++@@ -98,12 +98,11 @@
++ };
++ 
++ &gmac1 {
++-	nvmem-cells = <&et1macaddr 0>;
++-	nvmem-cell-names = "mac-address";
+++	status = "disabled";
 + };
 + 
 + &gmac2 {
@@ -1102,7 +1273,19 @@ index 0000000000..66090cecaa
 + 
 +--- a/arch/arm/boot/dts/broadcom/bcm47094-asus-rt-ac5300.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm47094-asus-rt-ac5300.dts
-+@@ -101,7 +101,7 @@
++@@ -91,17 +91,15 @@
++ };
++ 
++ &gmac0 {
++-	nvmem-cells = <&et1macaddr 0>;
++-	nvmem-cell-names = "mac-address";
+++	status = "disabled";
++ };
++ 
++ &gmac1 {
++-	nvmem-cells = <&et1macaddr 1>;
++-	nvmem-cell-names = "mac-address";
+++	status = "disabled";
 + };
 + 
 + &gmac2 {
@@ -1111,7 +1294,7 @@ index 0000000000..66090cecaa
 + 	nvmem-cell-names = "mac-address";
 + };
 + 
-+@@ -153,6 +153,14 @@
++@@ -153,6 +151,14 @@
 + 		port@4 {
 + 			label = "lan4";
 + 		};
@@ -1128,19 +1311,18 @@ index 0000000000..66090cecaa
 + 
 +--- a/arch/arm/boot/dts/broadcom/bcm47094-luxul-abr-4500.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm47094-luxul-abr-4500.dts
-+@@ -79,6 +79,11 @@
-+ 	nvmem-cell-names = "mac-address";
++@@ -75,6 +75,10 @@
 + };
 + 
-++&gmac2 {
-++	nvmem-cells = <&et0macaddr 0>;
-++	nvmem-cell-names = "mac-address";
++ &gmac0 {
+++	status = "disabled";
 ++};
 ++
-+ &spi_nor {
-+ 	status = "okay";
+++&gmac2 {
++ 	nvmem-cells = <&et0macaddr 0>;
++ 	nvmem-cell-names = "mac-address";
 + };
-+@@ -114,14 +119,10 @@
++@@ -114,14 +118,10 @@
 + 		};
 + 
 + 		port@5 {
@@ -1158,19 +1340,18 @@ index 0000000000..66090cecaa
 + 	};
 +--- a/arch/arm/boot/dts/broadcom/bcm47094-luxul-xap-1610.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm47094-luxul-xap-1610.dts
-+@@ -64,6 +64,11 @@
-+ 	nvmem-cell-names = "mac-address";
++@@ -60,6 +60,10 @@
 + };
 + 
-++&gmac2 {
-++	nvmem-cells = <&et0macaddr>;
-++	nvmem-cell-names = "mac-address";
++ &gmac0 {
+++	status = "disabled";
 ++};
 ++
-+ 
-+ &pcie_bridge0 {
-+ 	wifi@0,0 {
-+@@ -98,14 +103,10 @@
+++&gmac2 {
++ 	nvmem-cells = <&et0macaddr>;
++ 	nvmem-cell-names = "mac-address";
++ };
++@@ -98,14 +102,10 @@
 + 		};
 + 
 + 		port@5 {
@@ -1188,19 +1369,18 @@ index 0000000000..66090cecaa
 + 	};
 +--- a/arch/arm/boot/dts/broadcom/bcm47094-luxul-xbr-4500.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm47094-luxul-xbr-4500.dts
-+@@ -79,6 +79,11 @@
-+ 	nvmem-cell-names = "mac-address";
++@@ -75,6 +75,10 @@
 + };
 + 
-++&gmac2 {
-++	nvmem-cells = <&et0macaddr 0>;
-++	nvmem-cell-names = "mac-address";
++ &gmac0 {
+++	status = "disabled";
 ++};
 ++
-+ &spi_nor {
-+ 	status = "okay";
+++&gmac2 {
++ 	nvmem-cells = <&et0macaddr 0>;
++ 	nvmem-cell-names = "mac-address";
 + };
-+@@ -114,14 +119,10 @@
++@@ -114,14 +118,10 @@
 + 		};
 + 
 + 		port@5 {
@@ -1218,19 +1398,18 @@ index 0000000000..66090cecaa
 + 	};
 +--- a/arch/arm/boot/dts/broadcom/bcm47094-luxul-xwr-3150-v1.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm47094-luxul-xwr-3150-v1.dts
-+@@ -90,6 +90,11 @@
-+ 	nvmem-cell-names = "mac-address";
++@@ -86,6 +86,10 @@
 + };
 + 
-++&gmac2 {
-++	nvmem-cells = <&et0macaddr 0>;
-++	nvmem-cell-names = "mac-address";
++ &gmac0 {
+++	status = "disabled";
 ++};
 ++
-+ &pcie_bridge0 {
-+ 	wifi@0,0 {
-+ 		compatible = "brcm,bcm4366-fmac", "brcm,bcm4329-fmac";
-+@@ -145,14 +150,10 @@
+++&gmac2 {
++ 	nvmem-cells = <&et0macaddr 0>;
++ 	nvmem-cell-names = "mac-address";
++ };
++@@ -145,14 +149,10 @@
 + 		};
 + 
 + 		port@5 {
@@ -1397,44 +1576,61 @@ index 0000000000..66090cecaa
 + 			status = "disabled";
 + 		};
 + 	};
-diff --git a/target/linux/bcm53xx/patches-6.18/379-ARM-dts-BCM5301X-RT-N18U-use-the-flow-accelerator.patch b/target/linux/bcm53xx/patches-6.18/379-ARM-dts-BCM5301X-RT-N18U-use-the-flow-accelerator.patch
+diff --git a/target/linux/bcm53xx/patches-6.18/379-ARM-dts-BCM5301X-RT-N18U-add-port-5-for-the-flow-accelerator-traps.patch b/target/linux/bcm53xx/patches-6.18/379-ARM-dts-BCM5301X-RT-N18U-add-port-5-for-the-flow-accelerator-traps.patch
 new file mode 100644
-index 0000000000..3ed890e956
+index 0000000000..1f97aa21b5
 --- /dev/null
-+++ b/target/linux/bcm53xx/patches-6.18/379-ARM-dts-BCM5301X-RT-N18U-use-the-flow-accelerator.patch
-@@ -0,0 +1,47 @@
++++ b/target/linux/bcm53xx/patches-6.18/379-ARM-dts-BCM5301X-RT-N18U-add-port-5-for-the-flow-accelerator-traps.patch
+@@ -0,0 +1,56 @@
 +From dfaebe5eddaea225a247334f3e56212bf476f69c Mon Sep 17 00:00:00 2001
 +From: Semih Baskan <strst.gs@gmail.com>
 +Date: Mon, 16 Nov 2026 09:16:04 +0000
-+Subject: [PATCH] ARM: dts: BCM5301X: RT-N18U: use the flow accelerator
++Subject: [PATCH] ARM: dts: BCM5301X: RT-N18U: add port 5 for the flow
++ accelerator traps
 +
-+Use the prepended Broadcom tag on port 8, the CPU port, so that the
-+flow accelerator in front of it is in the path. Describe port 5 (gmac0)
-+as a second CPU port with a fixed link for the switch's trap rules (TTL
-+0 and 1, TCP FIN and RST). A switch tree has one tagger, so port 5
-+names brcm-prepend too, which uses the regular tag on that port. The
-+two ports follow the EA6900 patches of the flow accelerator series.
-+This RT-N18U's switch reports revision 5 at boot ("found switch:
-+BCM53011, rev 5"), which has the accelerator.
++Describe switch port 5, connected to gmac0, as a second CPU port with a
++fixed link. b53 redirects the frames that the flow accelerator in front
++of port 8 cannot handle (TTL 0 and 1, TCP FIN and RST) to it. The switch
++boots with the regular tag; the bcm53xx preinit hook moves it to the
++prepended tag when flow offloading and hardware flow offloading are both
++on. User ports keep port 8 as their CPU port. This RT-N18U's switch
++reports revision 5 at boot ("found switch: BCM53011, rev 5"), which has
++the accelerator.
 +
-+Measured on an RT-N18U: one TCP stream from the LAN to a host behind the
-+WAN port runs through the accelerator at 948 Mbit/s, and at 949 Mbit/s
-+the other way.
++gmac0, the conduit behind port 5, is enabled here and does not rely on
++bcm-ns.dtsi enabling every GMAC.
++
++Measured on an RT-N18U: with hardware flow offloading off the switch
++kept the regular tag and the accelerator stayed out of the path; with
++both options on the hook moved it to the prepended tag at boot and a
++TCP stream ran through the accelerator at 949 Mbit/s.
 +
 +Signed-off-by: Semih Baskan <strst.gs@gmail.com>
++[egc112: enable gmac0 behind port 5]
++Assisted-by: Claude:claude-opus-5-5
++Signed-off-by: Erik Conijn <egc112@msn.com>
 +---
-+ arch/arm/boot/dts/broadcom/bcm47081-asus-rt-n18u.dts | 11 ++++++++++-
-+ 1 file changed, 10 insertions(+), 1 deletion(-)
++ arch/arm/boot/dts/broadcom/bcm47081-asus-rt-n18u.dts | 9 ++++++++-
++ 1 file changed, 8 insertions(+), 1 deletion(-)
 +
 +--- a/arch/arm/boot/dts/broadcom/bcm47081-asus-rt-n18u.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm47081-asus-rt-n18u.dts
-+@@ -134,11 +134,20 @@
++@@ -104,6 +104,10 @@
++ 	status = "okay";
++ };
++ 
+++&gmac0 {
+++	status = "okay";
+++};
+++
++ &gmac2 {
++ 	nvmem-cells = <&et0macaddr 0>;
++ 	nvmem-cell-names = "mac-address";
++@@ -134,7 +138,10 @@
 + 		};
 + 
 + 		port@5 {
 +-			status = "disabled";
-++			dsa-tag-protocol = "brcm-prepend";
-++
 ++			fixed-link {
 ++				speed = <1000>;
 ++				full-duplex;
@@ -1442,17 +1638,9 @@ index 0000000000..3ed890e956
 + 		};
 + 
 + 		port@7 {
-+ 			status = "disabled";
-+ 		};
-++
-++		port@8 {
-++			dsa-tag-protocol = "brcm-prepend";
-++		};
-+ 	};
-+ };
 diff --git a/target/linux/bcm53xx/patches-6.18/382-ARM-dts-BCM5301X-RT-N18U-set-WAN-MAC-from-nvram.patch b/target/linux/bcm53xx/patches-6.18/382-ARM-dts-BCM5301X-RT-N18U-set-WAN-MAC-from-nvram.patch
 new file mode 100644
-index 0000000000..0e1461058b
+index 0000000000..d12485d650
 --- /dev/null
 +++ b/target/linux/bcm53xx/patches-6.18/382-ARM-dts-BCM5301X-RT-N18U-set-WAN-MAC-from-nvram.patch
 @@ -0,0 +1,41 @@
@@ -1487,7 +1675,7 @@ index 0000000000..0e1461058b
 +
 +--- a/arch/arm/boot/dts/broadcom/bcm47081-asus-rt-n18u.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm47081-asus-rt-n18u.dts
-+@@ -115,6 +115,9 @@
++@@ -119,6 +119,9 @@
 + 	ports {
 + 		port@0 {
 + 			label = "wan";
@@ -1499,7 +1687,7 @@ index 0000000000..0e1461058b
 + 		port@1 {
 diff --git a/target/linux/bcm53xx/patches-6.18/383-ARM-dts-BCM5301X-EA6900-R6400-set-WAN-MAC-from-nvram.patch b/target/linux/bcm53xx/patches-6.18/383-ARM-dts-BCM5301X-EA6900-R6400-set-WAN-MAC-from-nvram.patch
 new file mode 100644
-index 0000000000..dce5a19dd5
+index 0000000000..96dc0cde34
 --- /dev/null
 +++ b/target/linux/bcm53xx/patches-6.18/383-ARM-dts-BCM5301X-EA6900-R6400-set-WAN-MAC-from-nvram.patch
 @@ -0,0 +1,45 @@
@@ -1526,7 +1714,7 @@ index 0000000000..dce5a19dd5
 +---
 +--- a/arch/arm/boot/dts/broadcom/bcm4708-linksys-ea6900.dts
 ++++ b/arch/arm/boot/dts/broadcom/bcm4708-linksys-ea6900.dts
-+@@ -122,6 +122,9 @@
++@@ -126,6 +126,9 @@
 + 	ports {
 + 		port@0 {
 + 			label = "wan";
@@ -1549,7 +1737,7 @@ index 0000000000..dce5a19dd5
 + 
 + 		port@1 {
 diff --git a/target/linux/bcm53xx/patches-6.18/703-net-dsa-b53-support-moving-ports-to-another-CPU-port.patch b/target/linux/bcm53xx/patches-6.18/703-net-dsa-b53-support-moving-ports-to-another-CPU-port.patch
-index a81d13a721..00c014bed5 100644
+index a7b8970c90..6c856e933f 100644
 --- a/target/linux/bcm53xx/patches-6.18/703-net-dsa-b53-support-moving-ports-to-another-CPU-port.patch
 +++ b/target/linux/bcm53xx/patches-6.18/703-net-dsa-b53-support-moving-ports-to-another-CPU-port.patch
 @@ -20,6 +20,20 @@ user port.
@@ -1681,7 +1869,7 @@ index a81d13a721..00c014bed5 100644
   static void b53_port_set_ucast_flood(struct b53_device *dev, int port,
   				     bool unicast)
   {
--@@ -2575,9 +2616,11 @@ enum dsa_tag_protocol b53_get_tag_protoc
+-@@ -2586,9 +2627,11 @@ enum dsa_tag_protocol b53_get_tag_protoc
 +@@ -694,6 +806,7 @@ EXPORT_SYMBOL(b53_setup_port);
 + 
 + int b53_enable_port(struct dsa_switch *ds, int port, struct phy_device *phy)
@@ -1707,7 +1895,7 @@ index a81d13a721..00c014bed5 100644
 + 
 + 	if (dev->ops->phy_enable)
 + 		dev->ops->phy_enable(dev, port);
-+@@ -2321,9 +2442,10 @@ EXPORT_SYMBOL(b53_mdb_del);
++@@ -2332,9 +2453,10 @@ EXPORT_SYMBOL(b53_mdb_del);
 + int b53_br_join(struct dsa_switch *ds, int port, struct dsa_bridge bridge,
 + 		bool *tx_fwd_offload, struct netlink_ext_ack *extack)
 + {
@@ -1719,7 +1907,7 @@ index a81d13a721..00c014bed5 100644
 + 	u16 pvlan, reg, pvid;
 + 	unsigned int i;
 + 
-+@@ -2333,6 +2455,14 @@ int b53_br_join(struct dsa_switch *ds, i
++@@ -2344,6 +2466,14 @@ int b53_br_join(struct dsa_switch *ds, i
 + 	if (dev->chip_id == BCM7278_DEVICE_ID && port == 7)
 + 		return -EINVAL;
 + 
@@ -1734,7 +1922,7 @@ index a81d13a721..00c014bed5 100644
 + 	pvid = b53_default_pvid(dev);
 + 	vl = &dev->vlans[pvid];
 + 
-+@@ -2575,9 +2705,11 @@ enum dsa_tag_protocol b53_get_tag_protoc
++@@ -2586,9 +2716,11 @@ enum dsa_tag_protocol b53_get_tag_protoc
   	}
   
   	/* Broadcom BCM58xx chips have a flow accelerator on Port 8
@@ -1742,8 +1930,8 @@ index a81d13a721..00c014bed5 100644
   		dev->tag_protocol = DSA_TAG_PROTO_BRCM_PREPEND;
   		goto out;
   	}
--@@ -2754,6 +2797,8 @@ static const struct phylink_mac_ops b53_
-+@@ -2754,6 +2886,9 @@ static const struct phylink_mac_ops b53_
+-@@ -2882,6 +2925,8 @@ static const struct phylink_mac_ops b53_
++@@ -2882,6 +3014,9 @@ static const struct phylink_mac_ops b53_
   
   static const struct dsa_switch_ops b53_switch_ops = {
   	.get_tag_protocol	= b53_get_tag_protocol,
@@ -1754,7 +1942,7 @@ index a81d13a721..00c014bed5 100644
   	.teardown		= b53_teardown,
   	.get_strings		= b53_get_strings,
 diff --git a/target/linux/bcm53xx/patches-6.18/720-net-dsa-b53-program-LED-registers-from-device-tree.patch b/target/linux/bcm53xx/patches-6.18/720-net-dsa-b53-program-LED-registers-from-device-tree.patch
-index 0f7d187795..fb700e000a 100644
+index 8ed64eb9e0..dc710b4c4e 100644
 --- a/target/linux/bcm53xx/patches-6.18/720-net-dsa-b53-program-LED-registers-from-device-tree.patch
 +++ b/target/linux/bcm53xx/patches-6.18/720-net-dsa-b53-program-LED-registers-from-device-tree.patch
 @@ -27,7 +27,7 @@ Signed-off-by: Erik Conijn <egc112@msn.com>
@@ -1770,14 +1958,14 @@ index 0f7d187795..fb700e000a 100644
   static int b53_setup(struct dsa_switch *ds)
   {
   	struct b53_device *dev = ds->priv;
--@@ -1412,6 +1442,8 @@ static int b53_setup(struct dsa_switch *
-+@@ -1492,6 +1522,8 @@ static int b53_setup(struct dsa_switch *
+-@@ -1416,6 +1446,8 @@ static int b53_setup(struct dsa_switch *
++@@ -1496,6 +1526,8 @@ static int b53_setup(struct dsa_switch *
   		return ret;
   	}
   
 diff --git a/target/linux/bcm53xx/patches-6.18/721-net-dsa-tag_brcm-accept-the-flow-accelerator-lookup-opcode.patch b/target/linux/bcm53xx/patches-6.18/721-net-dsa-tag_brcm-accept-the-flow-accelerator-lookup-opcode.patch
 new file mode 100644
-index 0000000000..973d532ee7
+index 0000000000..a4203ca47c
 --- /dev/null
 +++ b/target/linux/bcm53xx/patches-6.18/721-net-dsa-tag_brcm-accept-the-flow-accelerator-lookup-opcode.patch
 @@ -0,0 +1,70 @@
@@ -1816,9 +2004,9 @@ index 0000000000..973d532ee7
 + 
 + /* Ingress fields */
 + /* 1st byte in the tag */
-+@@ -150,21 +156,26 @@ static struct sk_buff *brcm_tag_rcv_ll(s
-+ {
++@@ -151,21 +157,26 @@ static struct sk_buff *brcm_tag_rcv_ll(s
 + 	int source_port;
++ 	const u8 *dest;
 + 	u8 *brcm_tag;
 ++	u8 opcode;
 + 
@@ -1853,7 +2041,7 @@ index 0000000000..973d532ee7
 + 	source_port = brcm_tag[3] & BRCM_EG_PID_MASK;
 diff --git a/target/linux/bcm53xx/patches-6.18/722-net-dsa-b53-allow-the-prepended-tag-on-Northstar-port-8.patch b/target/linux/bcm53xx/patches-6.18/722-net-dsa-b53-allow-the-prepended-tag-on-Northstar-port-8.patch
 new file mode 100644
-index 0000000000..c6b9f220ff
+index 0000000000..c573ebc793
 --- /dev/null
 +++ b/target/linux/bcm53xx/patches-6.18/722-net-dsa-b53-allow-the-prepended-tag-on-Northstar-port-8.patch
 @@ -0,0 +1,106 @@
@@ -1912,9 +2100,9 @@ index 0000000000..c6b9f220ff
 + static int b53_port_change_conduit(struct dsa_switch *ds, int port,
 + 				   struct net_device *conduit,
 + 				   struct netlink_ext_ack *extack)
-+@@ -2752,6 +2763,42 @@ out:
++@@ -2832,6 +2843,42 @@ int b53_mirror_init(struct dsa_switch *d
 + }
-+ EXPORT_SYMBOL(b53_get_tag_protocol);
++ EXPORT_SYMBOL(b53_mirror_init);
 + 
 ++static int b53_change_tag_protocol(struct dsa_switch *ds,
 ++				   enum dsa_tag_protocol proto)
@@ -1955,7 +2143,7 @@ index 0000000000..c6b9f220ff
 + int b53_mirror_add(struct dsa_switch *ds, int port,
 + 		   struct dsa_mall_mirror_tc_entry *mirror, bool ingress,
 + 		   struct netlink_ext_ack *extack)
-+@@ -2918,6 +2965,7 @@ static const struct phylink_mac_ops b53_
++@@ -3046,6 +3093,7 @@ static const struct phylink_mac_ops b53_
 + 
 + static const struct dsa_switch_ops b53_switch_ops = {
 + 	.get_tag_protocol	= b53_get_tag_protocol,
@@ -3504,7 +3692,7 @@ index 0000000000..01dd997634
 + struct bgmac *bgmac_alloc(struct device *dev);
 diff --git a/target/linux/bcm53xx/patches-6.18/725-net-dsa-tag_brcm-leave-frames-from-another-CPU-port-to-the-bridge.patch b/target/linux/bcm53xx/patches-6.18/725-net-dsa-tag_brcm-leave-frames-from-another-CPU-port-to-the-bridge.patch
 new file mode 100644
-index 0000000000..89fbfd5b51
+index 0000000000..0b65f174f7
 --- /dev/null
 +++ b/target/linux/bcm53xx/patches-6.18/725-net-dsa-tag_brcm-leave-frames-from-another-CPU-port-to-the-bridge.patch
 @@ -0,0 +1,42 @@
@@ -3535,24 +3723,24 @@ index 0000000000..89fbfd5b51
 +
 +--- a/net/dsa/tag_brcm.c
 ++++ b/net/dsa/tag_brcm.c
-+@@ -187,7 +187,13 @@ static struct sk_buff *brcm_tag_rcv_ll(s
-+ 	/* Remove Broadcom tag and update checksum */
-+ 	skb_pull_rcsum(skb, BRCM_TAG_LEN);
-+ 
-+-	if (likely(!is_link_local_ether_addr(eth_hdr(skb)->h_dest)))
++@@ -192,7 +192,13 @@ static struct sk_buff *brcm_tag_rcv_ll(s
++ 	 * at the tag, and the destination address follows it.
++ 	 */
++ 	dest = offset == ETH_HLEN ? brcm_tag + BRCM_TAG_LEN : eth_hdr(skb)->h_dest;
++-	if (likely(!is_link_local_ether_addr(dest)))
 ++	/* The switch forwards a user port's frames to its own CPU port only.
 ++	 * One that arrives through another CPU port was redirected there by
 ++	 * a classification rule instead of being forwarded, so leave it to
 ++	 * the bridge.
 ++	 */
-++	if (likely(!is_link_local_ether_addr(eth_hdr(skb)->h_dest)) &&
+++	if (likely(!is_link_local_ether_addr(dest)) &&
 ++	    likely(dsa_user_to_port(skb->dev)->cpu_dp == dev->dsa_ptr))
 + 		dsa_default_offload_fwd_mark(skb);
 + 
 + 	return skb;
 diff --git a/target/linux/bcm53xx/patches-6.18/726-net-dsa-b53-trap-TTL-1-frames-from-the-Northstar-flow-accelerator.patch b/target/linux/bcm53xx/patches-6.18/726-net-dsa-b53-trap-TTL-1-frames-from-the-Northstar-flow-accelerator.patch
 new file mode 100644
-index 0000000000..e1e2efa8e3
+index 0000000000..1fb3a5a507
 --- /dev/null
 +++ b/target/linux/bcm53xx/patches-6.18/726-net-dsa-b53-trap-TTL-1-frames-from-the-Northstar-flow-accelerator.patch
 @@ -0,0 +1,388 @@
@@ -3855,7 +4043,7 @@ index 0000000000..e1e2efa8e3
 + 	return 0;
 + }
 + EXPORT_SYMBOL(b53_enable_port);
-+@@ -2796,6 +3009,8 @@ static int b53_change_tag_protocol(struc
++@@ -2876,6 +3089,8 @@ static int b53_change_tag_protocol(struc
 + 	dsa_switch_for_each_cpu_port(cpu_dp, ds)
 + 		b53_brcm_hdr_setup(ds, cpu_dp->index);
 + 
@@ -3864,7 +4052,7 @@ index 0000000000..e1e2efa8e3
 + 	return 0;
 + }
 + 
-+@@ -2967,6 +3182,7 @@ static const struct dsa_switch_ops b53_s
++@@ -3095,6 +3310,7 @@ static const struct dsa_switch_ops b53_s
 + 	.get_tag_protocol	= b53_get_tag_protocol,
 + 	.change_tag_protocol	= b53_change_tag_protocol,
 + 	.preferred_default_local_cpu_port = b53_preferred_default_local_cpu_port,
@@ -3874,7 +4062,7 @@ index 0000000000..e1e2efa8e3
 + 	.setup			= b53_setup,
 +--- a/drivers/net/dsa/b53/b53_priv.h
 ++++ b/drivers/net/dsa/b53/b53_priv.h
-+@@ -177,6 +177,13 @@ struct b53_device {
++@@ -180,6 +180,13 @@ struct b53_device {
 + 	unsigned int num_ports;
 + 	struct b53_port *ports;
 + 
@@ -3900,7 +4088,7 @@ index 0000000000..e1e2efa8e3
 + /* CFP Configuration Registers Page */
 + #define B53_CFP_PAGE			0xa1
 + 
-+@@ -618,4 +621,43 @@
++@@ -619,4 +622,43 @@
 + /* CFP Control Register with ports map (8 bit) */
 + #define B53_CFP_CTRL			0x00
 + 
@@ -3946,7 +4134,7 @@ index 0000000000..e1e2efa8e3
 + #endif /* !__B53_REGS_H */
 diff --git a/target/linux/bcm53xx/patches-6.18/727-net-dsa-b53-trap-TCP-FIN-and-RST-from-the-Northstar-flow-accelerator.patch b/target/linux/bcm53xx/patches-6.18/727-net-dsa-b53-trap-TCP-FIN-and-RST-from-the-Northstar-flow-accelerator.patch
 new file mode 100644
-index 0000000000..68dadcdc30
+index 0000000000..e8466fa7fc
 --- /dev/null
 +++ b/target/linux/bcm53xx/patches-6.18/727-net-dsa-b53-trap-TCP-FIN-and-RST-from-the-Northstar-flow-accelerator.patch
 @@ -0,0 +1,90 @@
@@ -4030,7 +4218,7 @@ index 0000000000..68dadcdc30
 + static void b53_fa_trap_clear(struct b53_device *dev)
 +--- a/drivers/net/dsa/b53/b53_regs.h
 ++++ b/drivers/net/dsa/b53/b53_regs.h
-+@@ -625,6 +625,9 @@
++@@ -626,6 +626,9 @@
 + #define B53_CFP_UDF_0_A_0		0x10
 + #define   CFP_UDF_OFFSET_MASK		0x1f	/* in 16 bit words */
 + #define   CFP_UDF_EOL3			(3 << 5) /* from the end of L3 */
@@ -4042,7 +4230,7 @@ index 0000000000..68dadcdc30
 +  * CFP TCAM and Action/Policy RAM Access Page Registers
 diff --git a/target/linux/bcm53xx/patches-6.18/728-net-dsa-b53-trap-IPv6-for-the-Northstar-flow-accelerator.patch b/target/linux/bcm53xx/patches-6.18/728-net-dsa-b53-trap-IPv6-for-the-Northstar-flow-accelerator.patch
 new file mode 100644
-index 0000000000..a4a2accfda
+index 0000000000..9daac4b6c6
 --- /dev/null
 +++ b/target/linux/bcm53xx/patches-6.18/728-net-dsa-b53-trap-IPv6-for-the-Northstar-flow-accelerator.patch
 @@ -0,0 +1,201 @@
@@ -4179,7 +4367,7 @@ index 0000000000..a4a2accfda
 + }
 + 
 + static void b53_fa_trap_clear(struct b53_device *dev)
-+@@ -3245,6 +3262,19 @@ static const struct dsa_switch_ops b53_s
++@@ -3373,6 +3390,19 @@ static const struct dsa_switch_ops b53_s
 + 	.port_change_mtu	= b53_change_mtu,
 + };
 + 
@@ -4201,7 +4389,7 @@ index 0000000000..a4a2accfda
 + 	.arl_write_entry = b53_arl_write_entry_25,
 +--- a/drivers/net/dsa/b53/b53_regs.h
 ++++ b/drivers/net/dsa/b53/b53_regs.h
-+@@ -629,6 +629,9 @@
++@@ -630,6 +630,9 @@
 + #define   CFP_UDF_TCP_FIN		BIT(0)	/* in the flags word */
 + #define   CFP_UDF_TCP_RST		BIT(2)
 + 
@@ -4211,7 +4399,7 @@ index 0000000000..a4a2accfda
 + /*************************************************************************
 +  * CFP TCAM and Action/Policy RAM Access Page Registers
 +  *************************************************************************/
-+@@ -652,6 +655,8 @@
++@@ -653,6 +656,8 @@
 + #define   CFP_DATA6_IP_PROTO_S		8
 + #define   CFP_DATA6_IP_PROTO_MASK	(0xff << 8)
 + #define   CFP_DATA6_L3_FRAMING_MASK	(0x3 << 24) /* 0: IPv4 */
@@ -4718,7 +4906,7 @@ index 0000000000..6824eb8432
 + 
 diff --git a/target/linux/bcm53xx/patches-6.18/730-net-dsa-b53-keep-VLAN-members-for-the-Northstar-flow-accelerator.patch b/target/linux/bcm53xx/patches-6.18/730-net-dsa-b53-keep-VLAN-members-for-the-Northstar-flow-accelerator.patch
 new file mode 100644
-index 0000000000..35001353fd
+index 0000000000..378677fcc5
 --- /dev/null
 +++ b/target/linux/bcm53xx/patches-6.18/730-net-dsa-b53-keep-VLAN-members-for-the-Northstar-flow-accelerator.patch
 @@ -0,0 +1,256 @@
@@ -4879,7 +5067,7 @@ index 0000000000..35001353fd
 + 	}
 + 
 + 	return 0;
-+@@ -3275,6 +3300,43 @@ bool b53_fa_trap_active(struct dsa_switc
++@@ -3403,6 +3428,43 @@ bool b53_fa_trap_active(struct dsa_switc
 + }
 + EXPORT_SYMBOL(b53_fa_trap_active);
 + 
@@ -4923,7 +5111,7 @@ index 0000000000..35001353fd
 + static const struct b53_arl_ops b53_arl_ops_25 = {
 + 	.arl_read_entry = b53_arl_read_entry_25,
 + 	.arl_write_entry = b53_arl_write_entry_25,
-+@@ -3761,6 +3823,7 @@ struct b53_device *b53_switch_alloc(stru
++@@ -3890,6 +3952,7 @@ struct b53_device *b53_switch_alloc(stru
 + 	mutex_init(&dev->reg_mutex);
 + 	mutex_init(&dev->stats_mutex);
 + 	mutex_init(&dev->arl_mutex);
@@ -4933,7 +5121,7 @@ index 0000000000..35001353fd
 + }
 +--- a/drivers/net/dsa/b53/b53_priv.h
 ++++ b/drivers/net/dsa/b53/b53_priv.h
-+@@ -126,6 +126,7 @@ struct b53_port {
++@@ -128,6 +128,7 @@ struct b53_port {
 + struct b53_vlan {
 + 	u16 members;
 + 	u16 untag;
@@ -4941,7 +5129,7 @@ index 0000000000..35001353fd
 + 	bool valid;
 + };
 + 
-+@@ -137,6 +138,7 @@ struct b53_device {
++@@ -139,6 +140,7 @@ struct b53_device {
 + 	struct mutex reg_mutex;
 + 	struct mutex stats_mutex;
 + 	struct mutex arl_mutex;
@@ -5387,7 +5575,7 @@ index 0000000000..d6996e8f6c
 + 	}
 diff --git a/target/linux/bcm53xx/patches-6.18/751-net-bgmac-tag-flow-accelerator-output-for-VLAN-filtering-bridge-ports.patch b/target/linux/bcm53xx/patches-6.18/751-net-bgmac-tag-flow-accelerator-output-for-VLAN-filtering-bridge-ports.patch
 new file mode 100644
-index 0000000000..89f81b1db9
+index 0000000000..555e65a1b9
 --- /dev/null
 +++ b/target/linux/bcm53xx/patches-6.18/751-net-bgmac-tag-flow-accelerator-output-for-VLAN-filtering-bridge-ports.patch
 @@ -0,0 +1,253 @@
@@ -5472,7 +5660,7 @@ index 0000000000..89f81b1db9
 +
 +--- a/drivers/net/dsa/b53/b53_common.c
 ++++ b/drivers/net/dsa/b53/b53_common.c
-+@@ -3337,6 +3337,47 @@ int b53_fa_vlan(struct dsa_switch *ds, i
++@@ -3465,6 +3465,47 @@ int b53_fa_vlan(struct dsa_switch *ds, i
 + }
 + EXPORT_SYMBOL(b53_fa_vlan);
 + 
@@ -5646,7 +5834,7 @@ index 0000000000..89f81b1db9
 + #endif /* _LINUX_DSA_B53_H */
 diff --git a/target/linux/bcm53xx/patches-6.18/752-net-bgmac-name-a-standalone-port-in-the-flow-accelerator-entry.patch b/target/linux/bcm53xx/patches-6.18/752-net-bgmac-name-a-standalone-port-in-the-flow-accelerator-entry.patch
 new file mode 100644
-index 0000000000..81ea1774c2
+index 0000000000..52f14a43a1
 --- /dev/null
 +++ b/target/linux/bcm53xx/patches-6.18/752-net-bgmac-name-a-standalone-port-in-the-flow-accelerator-entry.patch
 @@ -0,0 +1,331 @@
@@ -5721,7 +5909,7 @@ index 0000000000..81ea1774c2
 +
 +--- a/drivers/net/dsa/b53/b53_common.c
 ++++ b/drivers/net/dsa/b53/b53_common.c
-+@@ -3378,6 +3378,23 @@ bool b53_fa_vlan_ok(struct dsa_switch *d
++@@ -3506,6 +3506,23 @@ bool b53_fa_vlan_ok(struct dsa_switch *d
 + }
 + EXPORT_SYMBOL(b53_fa_vlan_ok);
 + 
@@ -6252,7 +6440,7 @@ index 0000000000..ed33c5dbfc
 + 
 diff --git a/target/linux/bcm53xx/patches-6.18/755-net-dsa-b53-drop-the-flow-accelerator-s-VLAN-members.patch b/target/linux/bcm53xx/patches-6.18/755-net-dsa-b53-drop-the-flow-accelerator-s-VLAN-members.patch
 new file mode 100644
-index 0000000000..4be1f77127
+index 0000000000..ee1cbbc60b
 --- /dev/null
 +++ b/target/linux/bcm53xx/patches-6.18/755-net-dsa-b53-drop-the-flow-accelerator-s-VLAN-members.patch
 @@ -0,0 +1,174 @@
@@ -6353,7 +6541,7 @@ index 0000000000..4be1f77127
 + 	}
 + 
 + 	return 0;
-+@@ -3300,43 +3290,6 @@ bool b53_fa_trap_active(struct dsa_switc
++@@ -3428,43 +3418,6 @@ bool b53_fa_trap_active(struct dsa_switc
 + }
 + EXPORT_SYMBOL(b53_fa_trap_active);
 + 
@@ -6399,7 +6587,7 @@ index 0000000000..4be1f77127
 + 	struct b53_device *dev = ds->priv;
 +--- a/drivers/net/dsa/b53/b53_priv.h
 ++++ b/drivers/net/dsa/b53/b53_priv.h
-+@@ -126,7 +126,6 @@ struct b53_port {
++@@ -128,7 +128,6 @@ struct b53_port {
 + struct b53_vlan {
 + 	u16 members;
 + 	u16 untag;
@@ -6718,166 +6906,106 @@ index 0000000000..36ac62f195
 + 	err = b53_fa_trap_set(dev, src, b53_cfp_port_bit(trap));
 + 	if (err) {
 + 		dev_err(ds->dev, "flow accelerator traps: %pe\n", ERR_PTR(err));
-diff --git a/target/linux/bcm53xx/base-files/lib/preinit/99_20_flow_accel b/target/linux/bcm53xx/base-files/lib/preinit/99_20_flow_accel
+diff --git a/target/linux/bcm53xx/patches-6.18/760-net-bgmac-keep-flows-over-PPPoE-out-of-the-flow-accelerator.patch b/target/linux/bcm53xx/patches-6.18/760-net-bgmac-keep-flows-over-PPPoE-out-of-the-flow-accelerator.patch
 new file mode 100644
-index 0000000000..006c93e5b3
+index 0000000000..ba29d48cb0
 --- /dev/null
-+++ b/target/linux/bcm53xx/base-files/lib/preinit/99_20_flow_accel
-@@ -0,0 +1,102 @@
-+# The flow accelerator in front of switch port 8 works only with the
-+# prepended Broadcom tag, and the tag can change only while no port of
-+# the switch is up. The switch boots with the regular tag; switch it
-+# here, before the network starts, when hardware flow offloading is on.
++++ b/target/linux/bcm53xx/patches-6.18/760-net-bgmac-keep-flows-over-PPPoE-out-of-the-flow-accelerator.patch
+@@ -0,0 +1,94 @@
++From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
++From: Erik Conijn <egc112@msn.com>
++Date: Sat, 21 Nov 2026 09:03:44 +0100
++Subject: [PATCH] net: bgmac: keep flows over PPPoE out of the flow accelerator
 +
-+flow_accel_log() {
-+	echo "flow accelerator tag: $*" > /dev/kmsg
-+}
++The flow accelerator cannot add or remove a PPPoE header. A flow towards
++a PPPoE uplink comes with a PPPOE_PUSH action, which the driver refuses.
++The flow rule of the other direction, from the uplink, describes the
++frames as plain IP from the Ethernet port below the PPPoE device: the
++flowtable only puts VLAN tags into the match, not a PPPoE session. So
++the driver took that direction, and its entry never saw a hit, while
++conntrack showed the connection as [HW_OFFLOAD] although it ran in the
++software flowtable.
 +
-+# The values firewall4 takes as true
-+flow_accel_option() {
-+	case "$(uci -q get "firewall.@defaults[0].$1")" in
-+	1|on|true|yes) return 0 ;;
-+	esac
-+	return 1
-+}
++Look at the flowtable's tuple, which nf_flow_table passes as the cookie
++of TC_SETUP_FT, and refuse a direction that comes through a PPPoE
++session, so both directions stay in software.
 +
-+# Take the conduits down and the switch to tagger $1; $err says why not
-+flow_accel_retag() {
-+	for c in $conduits; do
-+		ip link set dev "$c" down
-+	done
-+	for c in $conduits; do
-+		t=/sys/class/net/$c/dsa/tagging
-+		[ "$(cat "$t")" = "$1" ] && continue
-+		err=$({ echo "$1" > "$t"; } 2>&1) || return 1
-+	done
-+}
++R6400 v2, WAN over PPPoE to a PPPoE server on the WAN side, iperf3 TCP
++from a LAN host, upload / download in Mbit/s, with hardware offloading
++on:
 +
-+flow_accel_restore() {
-+	for c in $conduits; do
-+		case " $up " in
-+		*" $c "*) ip link set dev "$c" up ;;
-+		*) ip link set dev "$c" down ;;
-+		esac
-+	done
-+}
++                          before          after
++  throughput              511 / 549       513 / 547
++  FA entries per flow     1, no hits      none
++  conntrack               [HW_OFFLOAD]    [OFFLOAD]
 +
-+flow_accel_tag() (
-+	flow_accel_option flow_offloading || exit 0
-+	flow_accel_option flow_offloading_hw || exit 0
++Software offloading alone gives the same 507 / 548. A flow over the
++plain Ethernet WAN on the same router still goes to the accelerator,
++at 925 Mbit/s.
 +
-+	conduits=
-+	up=
-+	n=0
-+	for t in /sys/class/net/*/dsa/tagging; do
-+		[ -e "$t" ] || continue
-+		c=${t%/dsa/tagging}
-+		c=${c##*/}
-+		case "$(cat "$t")" in
-+		brcm-prepend)
-+			flow_accel_log "$c uses brcm-prepend already"
-+			exit 0
-+			;;
-+		brcm)
-+			conduits="$conduits $c"
-+			n=$((n + 1))
-+			[ $(($(cat "/sys/class/net/$c/flags") & 1)) = 1 ] &&
-+				up="$up $c"
-+			;;
-+		esac
-+	done
-+
-+	case $n in
-+	0)
-+		flow_accel_log "no switch with the brcm tag"
-+		exit 0
-+		;;
-+	1)
-+		flow_accel_log "${conduits# } is the only CPU port," \
-+			"the traps need a second one; keeping brcm"
-+		exit 0
-+		;;
-+	esac
-+
-+	if ! flow_accel_retag brcm-prepend; then
-+		flow_accel_log "the switch refused brcm-prepend" \
-+			"(${err##*: }); keeping brcm"
-+		flow_accel_retag brcm
-+		flow_accel_restore
-+		exit 0
-+	fi
-+
-+	# Opening the conduit on port 8 starts the accelerator, and fails
-+	# if it does not start
-+	for c in $conduits; do
-+		err=$(ip link set dev "$c" up 2>&1) && continue
-+		flow_accel_log "$c did not open with brcm-prepend" \
-+			"(${err##*: }); back to brcm"
-+		flow_accel_retag brcm ||
-+			flow_accel_log "brcm refused too (${err##*: }); turn" \
-+				"hardware flow offloading off in failsafe mode"
-+		flow_accel_restore
-+		exit 0
-+	done
-+
-+	flow_accel_restore
-+	flow_accel_log "switched$conduits to brcm-prepend" \
-+		"for hardware flow offloading"
-+)
-+
-+boot_hook_add preinit_main flow_accel_tag
-diff --git a/target/linux/bcm53xx/patches-6.18/384-ARM-dts-BCM5301X-RT-N18U-drop-the-flow-accelerator-tag.patch b/target/linux/bcm53xx/patches-6.18/384-ARM-dts-BCM5301X-RT-N18U-drop-the-flow-accelerator-tag.patch
-new file mode 100644
-index 0000000000..169f9aab49
---- /dev/null
-+++ b/target/linux/bcm53xx/patches-6.18/384-ARM-dts-BCM5301X-RT-N18U-drop-the-flow-accelerator-tag.patch
-@@ -0,0 +1,46 @@
-+From 24126ff929100213e77049a91f7d96bc0640db82 Mon Sep 17 00:00:00 2001
-+From: Semih Baskan <strst.gs@gmail.com>
-+Date: Mon, 23 Nov 2026 12:41:46 +0000
-+Subject: [PATCH] ARM: dts: BCM5301X: RT-N18U: drop the flow accelerator tag
-+
-+Patch 379 names the prepended Broadcom tag on ports 5 and 8, so the
-+flow accelerator is in the path on every boot, whether hardware flow
-+offloading is on or not. Drop those lines and the port 8 node that
-+only carried one of them. The switch then boots with the regular tag,
-+and the bcm53xx preinit hook moves it to the prepended tag when the
-+firewall's flow offloading and hardware flow offloading are both on.
-+
-+Port 5 stays a CPU port with its fixed link, for the switch's trap
-+rules. User ports keep port 8 as their CPU port.
-+
-+Measured on an RT-N18U: with hardware flow offloading off the switch
-+kept the regular tag and the accelerator stayed out of the path; with
-+both options on the hook moved it to the prepended tag at boot and a
-+TCP stream ran through the accelerator at 949 Mbit/s.
-+
-+Signed-off-by: Semih Baskan <strst.gs@gmail.com>
++Assisted-by: Claude:claude-opus-5-5
++Signed-off-by: Erik Conijn <egc112@msn.com>
 +---
-+ arch/arm/boot/dts/broadcom/bcm47081-asus-rt-n18u.dts | 6 ------
-+ 1 file changed, 6 deletions(-)
++ drivers/net/ethernet/broadcom/bgmac-fa.c | 27 +++++++++++++++++++++++++++
++ 1 file changed, 27 insertions(+)
 +
-+--- a/arch/arm/boot/dts/broadcom/bcm47081-asus-rt-n18u.dts
-++++ b/arch/arm/boot/dts/broadcom/bcm47081-asus-rt-n18u.dts
-+@@ -137,8 +137,6 @@
-+ 		};
++--- a/drivers/net/ethernet/broadcom/bgmac-fa.c
+++++ b/drivers/net/ethernet/broadcom/bgmac-fa.c
++@@ -48,6 +48,9 @@
++  * them were measured on a BCM4708. The FA has no hop limit check, it
++  * forwards hop limit 1 as 0. So it only gets IPv6 flows while the switch
++  * traps those frames in front of it (see b53_fa_trap_active()).
+++ *
+++ * It cannot add or remove a PPPoE header, so flows over a PPPoE uplink
+++ * stay in software, in both directions (see bgmac_fa_from_pppoe()).
++  */
 + 
-+ 		port@5 {
-+-			dsa-tag-protocol = "brcm-prepend";
-+-
-+ 			fixed-link {
-+ 				speed = <1000>;
-+ 				full-duplex;
-+@@ -148,9 +146,5 @@
-+ 		port@7 {
-+ 			status = "disabled";
-+ 		};
-+-
-+-		port@8 {
-+-			dsa-tag-protocol = "brcm-prepend";
-+-		};
-+ 	};
-+ };
++ #include <linux/bcma/bcma.h>
++@@ -64,6 +67,7 @@
++ #include <linux/slab.h>
++ #include <net/dsa.h>
++ #include <net/flow_offload.h>
+++#include <net/netfilter/nf_flow_table.h>
++ #include <net/pkt_cls.h>
++ 
++ #include "bgmac.h"
++@@ -994,6 +998,27 @@ static bool bgmac_fa_flow_allowed(struct
++ 	return true;
++ }
++ 
+++/*
+++ * The flow rule describes a VLAN tag that the frames of a flow come with,
+++ * but not a PPPoE session: a flow from a PPPoE uplink reaches this driver
+++ * as plain IP from the Ethernet port below it, and its entry would never
+++ * see a hit, as the frames carry the PPPoE header in front of the IP
+++ * header. Only the flowtable's tuple, which nf_flow_table passes as the
+++ * cookie of TC_SETUP_FT, records that session. The other direction comes
+++ * with a PPPOE_PUSH action, which bgmac_fa_parse() refuses.
+++ */
+++static bool bgmac_fa_from_pppoe(const struct flow_cls_offload *f)
+++{
+++	const struct flow_offload_tuple *t = (const void *)f->cookie;
+++	int i;
+++
+++	for (i = 0; i < t->encap_num; i++)
+++		if (t->encap[i].proto == htons(ETH_P_PPP_SES))
+++			return true;
+++
+++	return false;
+++}
+++
++ static int bgmac_fa_flow_add(struct bgmac *bgmac, struct flow_cls_offload *f,
++ 			     struct bgmac_fa_block *block)
++ {
++@@ -1016,6 +1041,8 @@ static int bgmac_fa_flow_add(struct bgma
++ 
++ 	if (!tc_can_offload(bgmac->net_dev))
++ 		return -EOPNOTSUPP;
+++	if (bgmac_fa_from_pppoe(f))
+++		return -EOPNOTSUPP;
++ 
++ 	err = bgmac_fa_parse(bgmac, f, &r);
++ 	if (err)
 diff --git a/target/linux/bcm53xx/patches-6.18/762-net-dsa-b53-find-the-flow-accelerator-by-the-chip-id.patch b/target/linux/bcm53xx/patches-6.18/762-net-dsa-b53-find-the-flow-accelerator-by-the-chip-id.patch
 new file mode 100644
 index 0000000000..ff3d604c97

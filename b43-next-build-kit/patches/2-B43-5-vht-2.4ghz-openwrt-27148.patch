@@ -496,7 +496,7 @@ index 0000000000..ad9f144787
 + 
 diff --git a/package/kernel/mt76/patches/200-mt76-allow-VHT-rate-on-2.4GHz.patch b/package/kernel/mt76/patches/200-mt76-allow-VHT-rate-on-2.4GHz.patch
 new file mode 100644
-index 0000000000..f16d28bf23
+index 0000000000..1fc3356a45
 --- /dev/null
 +++ b/package/kernel/mt76/patches/200-mt76-allow-VHT-rate-on-2.4GHz.patch
 @@ -0,0 +1,150 @@
@@ -520,7 +520,7 @@ index 0000000000..f16d28bf23
 +
 +--- a/mac80211.c
 ++++ b/mac80211.c
-+@@ -293,7 +293,7 @@ static void mt76_init_stream_cap(struct
++@@ -301,7 +301,7 @@ static void mt76_init_stream_cap(struct
 + void mt76_set_stream_caps(struct mt76_phy *phy, bool vht)
 + {
 + 	if (phy->cap.has_2ghz)
@@ -529,7 +529,7 @@ index 0000000000..f16d28bf23
 + 	if (phy->cap.has_5ghz)
 + 		mt76_init_stream_cap(phy, &phy->sband_5g.sband, vht);
 + 	if (phy->cap.has_6ghz)
-+@@ -360,13 +360,15 @@ mt76_init_sband(struct mt76_phy *phy, st
++@@ -368,13 +368,15 @@ mt76_init_sband(struct mt76_phy *phy, st
 + 
 + static int
 + mt76_init_sband_2g(struct mt76_phy *phy, struct ieee80211_rate *rates,
@@ -547,7 +547,7 @@ index 0000000000..f16d28bf23
 + }
 + 
 + static int
-+@@ -524,7 +526,7 @@ int mt76_register_phy(struct mt76_phy *p
++@@ -568,7 +570,7 @@ int mt76_register_phy(struct mt76_phy *p
 + 		return ret;
 + 
 + 	if (phy->cap.has_2ghz) {
@@ -556,7 +556,7 @@ index 0000000000..f16d28bf23
 + 		if (ret)
 + 			return ret;
 + 	}
-+@@ -710,7 +712,7 @@ int mt76_register_device(struct mt76_dev
++@@ -821,7 +823,7 @@ int mt76_register_device(struct mt76_dev
 + 		return ret;
 + 
 + 	if (phy->cap.has_2ghz) {
@@ -567,7 +567,7 @@ index 0000000000..f16d28bf23
 + 	}
 +--- a/mt7615/init.c
 ++++ b/mt7615/init.c
-+@@ -412,6 +412,9 @@ mt7615_init_wiphy(struct ieee80211_hw *h
++@@ -418,6 +418,9 @@ mt7615_init_wiphy(struct ieee80211_hw *h
 + 		hw->max_tx_fragments = MT_HW_TXP_MAX_BUF_NUM;
 + 
 + 	phy->mt76->sband_2g.sband.ht_cap.cap |= IEEE80211_HT_CAP_LDPC_CODING;
@@ -579,7 +579,7 @@ index 0000000000..f16d28bf23
 + 			IEEE80211_VHT_CAP_MAX_A_MPDU_LENGTH_EXPONENT_MASK;
 +--- a/mt7915/init.c
 ++++ b/mt7915/init.c
-+@@ -411,12 +411,22 @@ mt7915_init_wiphy(struct mt7915_phy *phy
++@@ -466,12 +466,22 @@ mt7915_init_wiphy(struct mt7915_phy *phy
 + 		phy->mt76->sband_2g.sband.ht_cap.cap |=
 + 			IEEE80211_HT_CAP_LDPC_CODING |
 + 			IEEE80211_HT_CAP_MAX_AMSDU;
@@ -606,7 +606,7 @@ index 0000000000..f16d28bf23
 + 	if (phy->mt76->cap.has_5ghz) {
 +--- a/mt7921/init.c
 ++++ b/mt7921/init.c
-+@@ -319,6 +319,13 @@ int mt7921_register_device(struct mt792x
++@@ -272,6 +272,13 @@ int mt7921_register_device(struct mt792x
 + 	dev->mphy.sband_5g.sband.ht_cap.cap |=
 + 			IEEE80211_HT_CAP_LDPC_CODING |
 + 			IEEE80211_HT_CAP_MAX_AMSDU;
@@ -622,7 +622,7 @@ index 0000000000..f16d28bf23
 + 			IEEE80211_VHT_CAP_MAX_A_MPDU_LENGTH_EXPONENT_MASK |
 +--- a/mt7925/init.c
 ++++ b/mt7925/init.c
-+@@ -277,6 +277,13 @@ int mt7925_register_device(struct mt792x
++@@ -374,6 +374,13 @@ int mt7925_register_device(struct mt792x
 + 			IEEE80211_HT_CAP_MAX_AMSDU;
 + 	dev->mphy.sband_2g.sband.ht_cap.ampdu_density =
 + 			IEEE80211_HT_MPDU_DENSITY_1;
@@ -638,7 +638,7 @@ index 0000000000..f16d28bf23
 + 			IEEE80211_VHT_CAP_MAX_A_MPDU_LENGTH_EXPONENT_MASK |
 +--- a/mt7996/init.c
 ++++ b/mt7996/init.c
-+@@ -406,6 +406,11 @@ mt7996_init_wiphy(struct ieee80211_hw *h
++@@ -439,6 +439,11 @@ mt7996_init_wiphy_band(struct ieee80211_
 + 		phy->mt76->sband_2g.sband.ht_cap.cap |=
 + 			IEEE80211_HT_CAP_LDPC_CODING |
 + 			IEEE80211_HT_CAP_MAX_AMSDU;
@@ -649,10 +649,10 @@ index 0000000000..f16d28bf23
 ++		phy->mt76->sband_2g.sband.vht_cap.vendor_qam256_supported = true;
 + 		phy->mt76->sband_2g.sband.ht_cap.ampdu_density =
 + 			IEEE80211_HT_MPDU_DENSITY_2;
-+ 	}
++ 		freq->start_freq = 2400000;
 diff --git a/package/kernel/mt76/patches/201-mt76-report-2.4GHz-VHT-to-firmware-rate-control.patch b/package/kernel/mt76/patches/201-mt76-report-2.4GHz-VHT-to-firmware-rate-control.patch
 new file mode 100644
-index 0000000000..97f74c17a5
+index 0000000000..f7044c6e2a
 --- /dev/null
 +++ b/package/kernel/mt76/patches/201-mt76-report-2.4GHz-VHT-to-firmware-rate-control.patch
 @@ -0,0 +1,38 @@
@@ -684,7 +684,7 @@ index 0000000000..97f74c17a5
 +
 +--- a/mt76_connac_mcu.c
 ++++ b/mt76_connac_mcu.c
-+@@ -1417,6 +1417,9 @@
++@@ -1451,6 +1451,9 @@ u8 mt76_connac_get_phy_mode(struct mt76_
 + 		if (ht_cap->ht_supported)
 + 			mode |= PHY_MODE_GN;
 + 
@@ -695,7 +695,7 @@ index 0000000000..97f74c17a5
 + 			mode |= PHY_MODE_AX_24G;
 + 	} else if (band == NL80211_BAND_5GHZ) {
 diff --git a/package/network/config/wifi-scripts/files-ucode/usr/share/ucode/wifi/hostapd.uc b/package/network/config/wifi-scripts/files-ucode/usr/share/ucode/wifi/hostapd.uc
-index 5d53e954a6..989cd9d939 100644
+index 3c9e6cb30c..92716dde31 100644
 --- a/package/network/config/wifi-scripts/files-ucode/usr/share/ucode/wifi/hostapd.uc
 +++ b/package/network/config/wifi-scripts/files-ucode/usr/share/ucode/wifi/hostapd.uc
 @@ -222,7 +222,18 @@ function device_htmode_append(config) {

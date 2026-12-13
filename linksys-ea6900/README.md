@@ -10,8 +10,8 @@
 > before. Units with the stock Linksys CFE (dual boot) are not tested.
 > **nvram:** to clear `partialboots`, OpenWrt runs an `nvram commit` on every boot of this router. Read
 > [the NVRAM warning](../README.md#warning-nvram-commit-can-leave-the-router-without-ethernet) before upgrading;
-> until [openwrt/openwrt#26981](https://github.com/openwrt/openwrt/pull/26981) is merged, own builds should
-> include the [nvram fix kit](../nvram-fix-kit/).
+> the fix, [openwrt/openwrt#26981](https://github.com/openwrt/openwrt/pull/26981), is in OpenWrt main since 2026-12-12
+> (601457984e): build from that main or later.
 > **No wireless in stock OpenWrt.** Both radios work with an experimental driver, b43-next, that is not in
 > OpenWrt yet (see *Wi-Fi*).
 > **EA6900 v1 only.** The EA6900 v2 is a different router (MediaTek MT7621) and needs other firmware.
@@ -44,7 +44,7 @@ The EA6900 is in OpenWrt main since 2026-12-03, so no patch is needed:
    `openwrt-bcm53xx-generic-linksys_ea6900-squashfs.trx` (install/upgrade) and `-initramfs.trx`.
 
 For Wi-Fi and the flow accelerator, apply the [b43-next kit](../b43-next-build-kit/) and the
-[FA kit](../bcm53xx-performance-kit/) first, after the [nvram fix kit](../nvram-fix-kit/). The stand-alone
+[FA kit](../bcm53xx-performance-kit/) first, on OpenWrt main 601457984e (2026-12-12) or later. The stand-alone
 `patches/EA6900.patch` that used to be here, from before the board went into OpenWrt, is in git history
 ([c5c604c](https://github.com/egc112/Broadcom/tree/c5c604c/linksys-ea6900/patches)).
 

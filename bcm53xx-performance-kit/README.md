@@ -79,10 +79,10 @@ If you try the kit on another board, please report what you see, working or not,
 
 ## Build
 
-Applies to OpenWrt main 4c0619be56 (2026-12-12, Linux 6.18.67); see [Tested](#tested).
+Applies to OpenWrt main 4c0619be56 (2026-12-12, Linux 6.18.67); see [Tested](#tested). Build from main 601457984e
+(2026-12-12) or later: it has the `nvram commit` fix (openwrt/openwrt#26981), which used to be kit 0.
 
     git clone https://git.openwrt.org/openwrt/openwrt.git && cd openwrt
-    /path/to/nvram-fix-kit/apply.sh .            # always, and first
     /path/to/b43-next-build-kit/apply.sh .       # optional: b43-next Wi-Fi
     /path/to/bcm53xx-performance-kit/apply.sh .
     ./scripts/feeds update -a && ./scripts/feeds install -a

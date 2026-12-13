@@ -66,10 +66,10 @@ R6400 patch series in [b43-80211n](https://github.com/egc112/Broadcom/tree/37075
 ## Build
 
 Tested on OpenWrt main 60c7bca644 (2026-12-04). The R6400 itself is in OpenWrt main already. Since 2026-12-04 the
-kit needs a main with the EA6900 board (5d7eac1ff6, 2026-12-03) or newer.
+kit needs a main with the EA6900 board (5d7eac1ff6, 2026-12-03) or newer; build from main of 2026-12-12 (601457984e) or
+later, which has the `nvram commit` fix (openwrt/openwrt#26981).
 
     git clone https://git.openwrt.org/openwrt/openwrt.git && cd openwrt
-    /path/to/nvram-fix-kit/apply.sh .            # always, and first
     /path/to/b43-next-build-kit/apply.sh .
     /path/to/bcm53xx-performance-kit/apply.sh .  # optional: the flow accelerator
     ./scripts/feeds update -a && ./scripts/feeds install -a

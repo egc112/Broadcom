@@ -1,5 +1,5 @@
 diff --git a/include/package-pack.mk b/include/package-pack.mk
-index 399b06be42..ff427e113b 100644
+index e91619bc37a15f..ea1ba6bcb331a7 100644
 --- a/include/package-pack.mk
 +++ b/include/package-pack.mk
 @@ -408,6 +408,11 @@ endif
@@ -16,10 +16,10 @@ index 399b06be42..ff427e113b 100644
          Package/$(1)/DEPENDS := $$(call mergelist,$$(Package/$(1)/DEPENDS))
 diff --git a/package/kernel/b43-next/Makefile b/package/kernel/b43-next/Makefile
 new file mode 100644
-index 0000000000..fba4c2ff2b
+index 00000000000000..2b3f55aca2662d
 --- /dev/null
 +++ b/package/kernel/b43-next/Makefile
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,103 @@
 +include $(TOPDIR)/rules.mk
 +
 +PKG_NAME:=b43-next
@@ -27,16 +27,16 @@ index 0000000000..fba4c2ff2b
 +
 +PKG_SOURCE_PROTO:=git
 +PKG_SOURCE_URL:=https://github.com/aleferri/b43-next.git
-+PKG_SOURCE_DATE:=2026-12-11
-+PKG_SOURCE_VERSION:=44694c91f7aa9f6725c951db0951be010ff7dfe3
-+PKG_MIRROR_HASH:=f9326fc814ba6ca807dcfa93492b1dd87662361e423dbbe0e6f95ac7a31cb31f
++PKG_SOURCE_DATE:=2026-12-13
++PKG_SOURCE_VERSION:=2a16d656e29043b9975594750e0616df76921fa7
++PKG_MIRROR_HASH:=581e23b30379ee52dfb89c3708eb9b4a3605267f9186a1076a073180cd3bdcd6
 +
 +PKG_LICENSE:=GPL-2.0-only
 +PKG_LICENSE_FILES:=LICENSE
 +PKG_MAINTAINER:=Ville Takio <ville+git@takio.fi>
 +PKG_BUILD_PARALLEL:=1
 +
-+PKG_CONFIG_DEPENDS:=CONFIG_B43_NEXT_DFS
++PKG_CONFIG_DEPENDS:=CONFIG_B43_NEXT_DFS CONFIG_B43_NEXT_CSA
 +
 +STAMP_CONFIGURED_DEPENDS := $(STAGING_DIR)/usr/include/mac80211-backport/backport/autoconf.h
 +
@@ -81,6 +81,14 @@ index 0000000000..fba4c2ff2b
 +		  B1 and the RT-AC68U V3; not a certified radar detector. Without
 +		  it, the AC-PHY stays off the radar channels.
 +
++	config B43_NEXT_CSA
++		bool "Channel switch announcements in AP mode"
++		default y
++		help
++		  Lets an AP switch channels with channel switch announcements
++		  (hostapd's chan_switch), stations following without a
++		  reassociation. Without it, hostapd refuses the switch.
++
 +  endif
 +endef
 +
@@ -102,6 +110,9 @@ index 0000000000..fba4c2ff2b
 +ifdef CONFIG_B43_NEXT_DFS
 +  PKG_MAKE_FLAGS += B43_NEXT_DFS=y CONFIG_CFG80211_CERTIFICATION_ONUS=y
 +endif
++ifdef CONFIG_B43_NEXT_CSA
++  PKG_MAKE_FLAGS += B43_NEXT_CSA=y
++endif
 +
 +define Build/Compile
 +	+$(KERNEL_MAKE) $(PKG_JOBS) \
@@ -113,7 +124,7 @@ index 0000000000..fba4c2ff2b
 +
 +$(eval $(call KernelPackage,b43-next))
 diff --git a/package/kernel/mac80211/Makefile b/package/kernel/mac80211/Makefile
-index a14061a91a..2bb138bd09 100644
+index 0a82fce862f880..9d9df04b2968c5 100644
 --- a/package/kernel/mac80211/Makefile
 +++ b/package/kernel/mac80211/Makefile
 @@ -397,3 +397,6 @@ endef
@@ -124,10 +135,18 @@ index a14061a91a..2bb138bd09 100644
 +$(eval $(call BuildPackage,b43-firmware-open))
 +$(foreach phy,$(B43_FW784_PHYS),$(eval $(call BuildPackage,b43-firmware-784-$(phy))))
 diff --git a/package/kernel/mac80211/broadcom.mk b/package/kernel/mac80211/broadcom.mk
-index da9616cbfb..90b9f6141e 100644
+index da9616cbfb2395..42c75767ffd91e 100644
 --- a/package/kernel/mac80211/broadcom.mk
 +++ b/package/kernel/mac80211/broadcom.mk
-@@ -34,55 +34,66 @@ config-$(CONFIG_PACKAGE_BRCM80211_DEBUG) += BRCMDBG
+@@ -11,6 +11,7 @@ PKG_CONFIG_DEPENDS += \
+ 	CONFIG_PACKAGE_B43_BUSES_BCMA_AND_SSB \
+ 	CONFIG_PACKAGE_B43_BUSES_BCMA \
+ 	CONFIG_PACKAGE_B43_BUSES_SSB \
++	CONFIG_PACKAGE_B43_OPEN_FIRMWARE \
+ 	CONFIG_PACKAGE_BRCM80211_DEBUG
+ 
+ config-$(call config_package,b43) += B43
+@@ -34,55 +35,67 @@ config-$(CONFIG_PACKAGE_BRCM80211_DEBUG) += BRCMDBG
  config-$(CONFIG_LEDS_TRIGGERS) += B43_LEDS B43LEGACY_LEDS
  
  #Broadcom firmware
@@ -210,7 +229,7 @@ index da9616cbfb..90b9f6141e 100644
 +
 +# 784.2 split by PHY type: each package has the files b43-fwsquash.py keeps
 +# for its types; ucode13.fw (revision 13 G-PHY and LP-PHY cores) is in the
-+# LP-PHY package only
++# LP-PHY package only, which the G-PHY package depends on
 +B43_FW784_PHYS:=ac ht n lp g lcn
 +B43_FW784_TYPES_ac:=AC
 +B43_FW784_TYPES_ht:=HT
@@ -219,6 +238,7 @@ index da9616cbfb..90b9f6141e 100644
 +B43_FW784_TYPES_g:=G,A,AG
 +B43_FW784_TYPES_lcn:=LCN,LCN40
 +B43_FW784_DROP_g:=ucode13.fw
++B43_FW784_DEPENDS_g:=+b43-firmware-784-lp
 +B43_FW784_TITLE_ac:=AC-PHY
 +B43_FW784_TITLE_ht:=HT-PHY
 +B43_FW784_TITLE_n:=N-PHY
@@ -227,7 +247,7 @@ index da9616cbfb..90b9f6141e 100644
 +B43_FW784_TITLE_lcn:=LCN-PHY and LCN40-PHY
 +B43_FW784_COREREVS:=2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42
 +
-+ifneq ($(foreach phy,$(B43_FW784_PHYS),$(CONFIG_PACKAGE_b43-firmware-784-$(phy))),)
++ifneq ($(strip $(foreach phy,$(B43_FW784_PHYS),$(CONFIG_PACKAGE_b43-firmware-784-$(phy)))),)
 +define Download/b43-784
 +  FILE:=$(PKG_B43_FW784_SOURCE)
 +  URL:=@SF/b43-firmware
@@ -238,16 +258,16 @@ index da9616cbfb..90b9f6141e 100644
  
  define KernelPackage/b43
    $(call KernelPackage/mac80211/Default)
-@@ -92,7 +103,7 @@ define KernelPackage/b43
-   	CONFIG_HW_RANDOM=y
+@@ -93,6 +106,8 @@ define KernelPackage/b43
    # Depend on PCI_SUPPORT to make sure we can select kmod-bcma or kmod-ssb
    DEPENDS += \
--	@PCI_SUPPORT +kmod-mac80211 +kmod-lib-cordic \
-+	@PCI_SUPPORT +kmod-mac80211 +kmod-lib-cordic +b43-firmware \
+ 	@PCI_SUPPORT +kmod-mac80211 +kmod-lib-cordic \
++	+!PACKAGE_B43_OPEN_FIRMWARE:b43-firmware \
++	+PACKAGE_B43_OPEN_FIRMWARE:b43-firmware-open \
  	$(if $(CONFIG_PACKAGE_B43_USE_SSB),+kmod-ssb) \
  	$(if $(CONFIG_PACKAGE_B43_USE_BCMA),+kmod-bcma)
    FILES:=$(PKG_BUILD_DIR)/drivers/net/wireless/broadcom/b43/b43.ko
-@@ -100,78 +111,37 @@ define KernelPackage/b43
+@@ -100,78 +115,37 @@ define KernelPackage/b43
    MENU:=1
  endef
  
@@ -302,6 +322,8 @@ index da9616cbfb..90b9f6141e 100644
 -		  The currently default firmware for BCM43xx devices.
 -
 -		  This firmware currently gets most of the testing and is needed for some N-PHY devices.
+-
+-		  If unsure, select the this firmware.
 +define Package/b43-firmware
 +  SECTION:=firmware
 +  CATEGORY:=Firmware
@@ -310,21 +332,13 @@ index da9616cbfb..90b9f6141e 100644
 +  MENU:=1
 +endef
  
--		  If unsure, select the this firmware.
-+define Package/b43-firmware/description
-+ Firmware 666.2 from Broadcom driver 5.100.138, cut with b43-fwcutter, for
-+ kmod-b43.
-+endef
- 
 -	config B43_OPENFIRMWARE
 -		bool "Open FirmWare for WiFi networks"
 -		help
 -		  Opensource firmware for BCM43xx devices.
-+define Package/b43-firmware-open
-+  SECTION:=firmware
-+  CATEGORY:=Firmware
-+  TITLE:=Open FirmWare for WiFi networks (b43)
-+  URL:=http://netweb.ing.unibs.it/openfwwf/
++define Package/b43-firmware/description
++ Firmware 666.2 from Broadcom driver 5.100.138, cut with b43-fwcutter, for
++ kmod-b43.
 +endef
  
 -		  Do _not_ select this, unless you know what you are doing.
@@ -332,14 +346,20 @@ index da9616cbfb..90b9f6141e 100644
 -		  It does not support QoS, which is bad for AccessPoints.
 -		  It does not support hardware crypto acceleration, which is a showstopper
 -		  for embedded devices with low CPU resources.
++define Package/b43-firmware-open
++  SECTION:=firmware
++  CATEGORY:=Firmware
++  TITLE:=Open FirmWare for WiFi networks (b43)
++  URL:=http://netweb.ing.unibs.it/openfwwf/
++endef
+ 
+-		  If unsure, select the "stable" firmware.
 +define Package/b43-firmware-open/description
 + OpenFWWF 5.2, open source firmware for the G-PHY cores of revision 5 to 10,
 + installed in /lib/firmware/b43-open, where b43 loads it when the
 + proprietary firmware is missing. No QoS and no hardware crypto.
 +endef
  
--		  If unsure, select the "stable" firmware.
--
 -	endchoice
 +define Package/b43-firmware/config
 +  if PACKAGE_b43-firmware
@@ -350,7 +370,7 @@ index da9616cbfb..90b9f6141e 100644
  		default y
  		help
  		  This options allows you to remove unnecessary b43 firmware files
-@@ -219,6 +189,54 @@ config PACKAGE_B43_USE_BCMA
+@@ -219,6 +193,62 @@ config PACKAGE_B43_USE_BCMA
  		  Example (keep files for G-PHY and N-PHY):
  		    G,N
  
@@ -362,6 +382,7 @@ index da9616cbfb..90b9f6141e 100644
 +    SECTION:=firmware
 +    CATEGORY:=Firmware
 +    TITLE:=Broadcom 43xx firmware 784.2, $(B43_FW784_TITLE_$(1)) (b43-next)
++    DEPENDS:=$(B43_FW784_DEPENDS_$(1))
 +    URL:=https://wireless.wiki.kernel.org/en/users/drivers/b43/firmware
 +  endef
 +
@@ -402,10 +423,17 @@ index da9616cbfb..90b9f6141e 100644
 +
 +  if PACKAGE_kmod-b43
 +
++	config PACKAGE_B43_OPEN_FIRMWARE
++		bool "Use the open firmware instead of the proprietary one"
++		default n
++		help
++		  Install b43-firmware-open (OpenFWWF, for G-PHY cores of
++		  revision 5 to 10 only) with kmod-b43 instead of b43-firmware.
++
  	choice
  		prompt "Supported buses"
  		default PACKAGE_B43_BUSES_BCMA_AND_SSB
-@@ -402,24 +420,21 @@ define KernelPackage/brcmfmac/config
+@@ -402,24 +432,21 @@ define KernelPackage/brcmfmac/config
  endef
  
  
@@ -440,8 +468,22 @@ index da9616cbfb..90b9f6141e 100644
 +	$(INSTALL_DATA) $(PKG_BUILD_DIR)/$(PKG_B43_OPENFW_OBJECT)/b0g0bsinitvals5.fw $(1)/lib/firmware/b43-open/b0g0bsinitvals5.fw
 +	$(INSTALL_DATA) $(PKG_BUILD_DIR)/$(PKG_B43_OPENFW_OBJECT)/b0g0initvals5.fw $(1)/lib/firmware/b43-open/b0g0initvals5.fw
 +endef
+diff --git a/target/linux/bcm53xx/image/Makefile b/target/linux/bcm53xx/image/Makefile
+index 6abca9286c9b4d..8ef08803ad573b 100644
+--- a/target/linux/bcm53xx/image/Makefile
++++ b/target/linux/bcm53xx/image/Makefile
+@@ -138,6 +138,9 @@ DEVICE_VARS += LUXUL_BOARD
+ 
+ IEEE8021X := wpad-basic-mbedtls
+ B43 := $(IEEE8021X) kmod-b43
++B43_NEXT := $(IEEE8021X) kmod-b43-next
++B43_NEXT_HT := $(B43_NEXT) b43-firmware-784-ht
++B43_NEXT_N := $(B43_NEXT) b43-firmware-784-n
+ BRCMFMAC_43602A1 := $(IEEE8021X) kmod-brcmfmac brcmfmac-firmware-43602a1-pcie
+ BRCMFMAC_4366B1 := $(IEEE8021X) kmod-brcmfmac brcmfmac-firmware-4366b1-pcie
+ BRCMFMAC_4366C0 := $(IEEE8021X) kmod-brcmfmac brcmfmac-firmware-4366c0-pcie
 diff --git a/target/linux/generic/hack-6.18/810-bcma-ssb-fallback-sprom.patch b/target/linux/generic/hack-6.18/810-bcma-ssb-fallback-sprom.patch
-index 392c873b0e..da05f125a6 100644
+index 392c873b0efd90..da05f125a6f5da 100644
 --- a/target/linux/generic/hack-6.18/810-bcma-ssb-fallback-sprom.patch
 +++ b/target/linux/generic/hack-6.18/810-bcma-ssb-fallback-sprom.patch
 @@ -68,7 +68,7 @@ Subject: [PATCH] ssb_sprom: add generic kernel support for Broadcom  Fallback SP
@@ -455,10 +497,10 @@ index 392c873b0e..da05f125a6 100644
   
 diff --git a/target/linux/generic/pending-6.18/806-bcma-ssb-support-the-BCM4352-BCM4360-family.patch b/target/linux/generic/pending-6.18/806-bcma-ssb-support-the-BCM4352-BCM4360-family.patch
 new file mode 100644
-index 0000000000..ef777a8f52
+index 00000000000000..f293a1204c8205
 --- /dev/null
 +++ b/target/linux/generic/pending-6.18/806-bcma-ssb-support-the-BCM4352-BCM4360-family.patch
-@@ -0,0 +1,1226 @@
+@@ -0,0 +1,1208 @@
 +From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 +From: Alessio Ferri <alessio.ferri.3012@gmail.com>
 +Date: Wed, 17 Jun 2026 20:55:58 +0000
@@ -599,12 +641,6 @@ index 0000000000..ef777a8f52
 +SPROM from NVRAM and on top of one read from the device. On the latter,
 +a boardflags3 in NVRAM replaces the word the rev 11 extraction read.
 +
-+Clear only FORCEHT for BCMA_CLKMODE_DYNAMIC
-+-------------------------------------------
-+
-+bcma_core_set_clockmode() sets every bit of CLKCTLST but FORCEHT
-+instead of clearing FORCEHT. Mask it out.
-+
 +Set corecontrol bits 5:2 on the family
 +--------------------------------------
 +
@@ -631,7 +667,6 @@ index 0000000000..ef777a8f52
 +masks are logged for the family only]
 +Signed-off-by: Ville Takio <ville+git@takio.fi>
 +---
-+ drivers/bcma/core.c                         |   2 +-
 + drivers/bcma/driver_chipcommon.c            |  10 +
 + drivers/bcma/driver_chipcommon_pmu.c        |  58 ++++-
 + drivers/bcma/driver_pcie2.c                 |   4 +
@@ -642,19 +677,8 @@ index 0000000000..ef777a8f52
 + include/linux/bcma/bcma_driver_chipcommon.h |   4 +
 + include/linux/ssb/ssb.h                     |  90 +++++++
 + include/linux/ssb/ssb_regs.h                | 123 +++++++++
-+ 11 files changed, 776 insertions(+), 27 deletions(-)
++ 10 files changed, 775 insertions(+), 26 deletions(-)
 +
-+--- a/drivers/bcma/core.c
-++++ b/drivers/bcma/core.c
-+@@ -100,7 +100,7 @@ void bcma_core_set_clockmode(struct bcma
-+ 			bcma_err(core->bus, "HT force timeout\n");
-+ 		break;
-+ 	case BCMA_CLKMODE_DYNAMIC:
-+-		bcma_set32(core, BCMA_CLKCTLST, ~BCMA_CLKCTLST_FORCEHT);
-++		bcma_mask32(core, BCMA_CLKCTLST, ~BCMA_CLKCTLST_FORCEHT);
-+ 		break;
-+ 	}
-+ }
 +--- a/drivers/bcma/driver_chipcommon.c
 ++++ b/drivers/bcma/driver_chipcommon.c
 +@@ -227,6 +227,16 @@ void bcma_core_chipcommon_init(struct bc
@@ -1062,9 +1086,9 @@ index 0000000000..ef777a8f52
 + #undef NVRAM_READ_VAL
 + 
 ++/*
-++ * A comma-separated list of n values, taken whole or not at all: a list that
-++ * does not parse into n values leaves the field as it was. Returns whether
-++ * the field was set.
+++ * A comma-separated list of exactly n values, taken whole or not at all: a
+++ * list that does not parse into n values, or has more, leaves the field as it
+++ * was. Returns whether the field was set.
 ++ */
 ++#define NVRAM_READ_ARRAY(type)						\
 ++static bool nvram_read_ ## type ## _array(const char *prefix,		\
@@ -1086,7 +1110,7 @@ index 0000000000..ef777a8f52
 ++			return false;					\
 ++		i++;							\
 ++	}								\
-++	if (i != n)							\
+++	if (i != n || p)						\
 ++		return false;						\
 ++	memcpy(val, var, n * sizeof(*val));				\
 ++	return true;							\
@@ -1685,8 +1709,196 @@ index 0000000000..ef777a8f52
 + /* Values for boardflags_lo read from SPROM */
 + #define SSB_BFL_BTCOEXIST		0x0001	/* implements Bluetooth coexistance */
 + #define SSB_BFL_PACTRL			0x0002	/* GPIO 9 controlling the PA */
+diff --git a/target/linux/generic/pending-6.18/807-bcma-clear-only-FORCEHT-for-the-dynamic-clock-mode.patch b/target/linux/generic/pending-6.18/807-bcma-clear-only-FORCEHT-for-the-dynamic-clock-mode.patch
+new file mode 100644
+index 00000000000000..e6049f2a971eb9
+--- /dev/null
++++ b/target/linux/generic/pending-6.18/807-bcma-clear-only-FORCEHT-for-the-dynamic-clock-mode.patch
+@@ -0,0 +1,28 @@
++From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
++From: Alessio Ferri <alessio.ferri.3012@gmail.com>
++Date: Wed, 17 Jun 2026 20:55:58 +0000
++Subject: [PATCH] bcma: clear only FORCEHT for BCMA_CLKMODE_DYNAMIC
++
++bcma_core_set_clockmode() sets every bit of CLKCTLST but FORCEHT
++instead of clearing FORCEHT for BCMA_CLKMODE_DYNAMIC. Mask it out.
++
++This runs for every bcma core put into dynamic clock mode: from the
++chipcommon watchdog timer on the bcm47xx SoCs and from brcmsmac.
++
++Signed-off-by: Alessio Ferri <alessio.ferri.3012@gmail.com>
++Signed-off-by: Ville Takio <ville+git@takio.fi>
++---
++ drivers/bcma/core.c | 2 +-
++ 1 file changed, 1 insertion(+), 1 deletion(-)
++
++--- a/drivers/bcma/core.c
+++++ b/drivers/bcma/core.c
++@@ -100,7 +100,7 @@ void bcma_core_set_clockmode(struct bcma
++ 			bcma_err(core->bus, "HT force timeout\n");
++ 		break;
++ 	case BCMA_CLKMODE_DYNAMIC:
++-		bcma_set32(core, BCMA_CLKCTLST, ~BCMA_CLKCTLST_FORCEHT);
+++		bcma_mask32(core, BCMA_CLKCTLST, ~BCMA_CLKCTLST_FORCEHT);
++ 		break;
++ 	}
++ }
+diff --git a/target/linux/generic/pending-6.18/808-bcma-bcm47xx_sprom-read-the-2.4-GHz-RX-gain-errors-as-signed.patch b/target/linux/generic/pending-6.18/808-bcma-bcm47xx_sprom-read-the-2.4-GHz-RX-gain-errors-as-signed.patch
+new file mode 100644
+index 00000000000000..6a7e585a52f886
+--- /dev/null
++++ b/target/linux/generic/pending-6.18/808-bcma-bcm47xx_sprom-read-the-2.4-GHz-RX-gain-errors-as-signed.patch
+@@ -0,0 +1,148 @@
++From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
++From: Erik Conijn <egc112@msn.com>
++Date: Wed, 9 Dec 2026 15:51:09 +0100
++Subject: [PATCH] bcma: bcm47xx_sprom: read the 2.4 GHz RX gain errors as
++ signed
++
++The 2.4 GHz rxgainerr SPROM fields are signed: SPROM revisions 8 to 10
++keep them at offset 0x19A (word 205), a 6-bit value for core 0 in bits
++0-5 and 5-bit ones for cores 1 and 2 in bits 6-10 and 11-15 (Broadcom's
++bcmsrom_tbl.h), and boards without an SPROM keep them in NVRAM, where -1
++means not programmed. struct ssb_sprom has them as u8 and the NVRAM
++parser reads them with kstrtou8(), so:
++
++- -1 fails with -EINVAL; a Netgear R6400 v1 logs at every boot:
++    can not parse nvram name pci/1/1/rxgainerr2ga1(null) with value -1 got -22
++- a value wider than 8 bits fails with -ERANGE; a Netgear R6400 v2 has
++  0x420d in all three and logs:
++    can not parse nvram name pci/1/1/rxgainerr2ga0(null) with value 0x420d got -34
++
++Either way the field stays 0. bcma does not read them from an SPROM at
++all.
++
++Make the fields s8. Read them from NVRAM the way Broadcom's driver does:
++parse an int and keep its low 6 (core 0) or 5 (cores 1 and 2) bits, sign
++extended, so 0x420d reads as 13; -1 when the variable is absent. Extract
++them from SPROM revisions 8 to 10 in bcma, and set -1 for revision 11,
++which keeps other fields at that offset.
++
++No in-tree driver uses these fields.
++
++Assisted-by: Claude:claude-opus-5-5
++Signed-off-by: Erik Conijn <egc112@msn.com>
++---
++  drivers/bcma/sprom.c                      |   21 +++++++++++++++++
++  drivers/firmware/broadcom/bcm47xx_sprom.c |   36 +++++++++++++++++++++++++++---
++  include/linux/ssb/ssb.h                   |    2 -
++  include/linux/ssb/ssb_regs.h              |    7 +++++
++  4 files changed, 62 insertions(+), 4 deletions(-)
++
++--- a/drivers/bcma/sprom.c
+++++ b/drivers/bcma/sprom.c
++@@ -466,6 +466,27 @@
++ 	SPEX(stbcpo, SSB_SPROM8_STBCPO, ~0, 0);
++ 	SPEX(bwduppo, SSB_SPROM8_BWDUPPO, ~0, 0);
++ 
+++	/* Revision 11 keeps other fields at this offset */
+++	if (bus->sprom.revision <= 10) {
+++		SPEX(rxgainerr2ga[0], SSB_SPROM8_RXGAINERR_2G,
+++		     SSB_SPROM8_RXGAINERR_2GA0,
+++		     SSB_SPROM8_RXGAINERR_2GA0_SHIFT);
+++		SPEX(rxgainerr2ga[1], SSB_SPROM8_RXGAINERR_2G,
+++		     SSB_SPROM8_RXGAINERR_2GA1,
+++		     SSB_SPROM8_RXGAINERR_2GA1_SHIFT);
+++		SPEX(rxgainerr2ga[2], SSB_SPROM8_RXGAINERR_2G,
+++		     SSB_SPROM8_RXGAINERR_2GA2,
+++		     SSB_SPROM8_RXGAINERR_2GA2_SHIFT);
+++		/* 6 bits for core 0, 5 for cores 1 and 2, signed */
+++		for (i = 0; i < ARRAY_SIZE(bus->sprom.rxgainerr2ga); i++)
+++			bus->sprom.rxgainerr2ga[i] =
+++				sign_extend32(bus->sprom.rxgainerr2ga[i],
+++					      i ? 4 : 5);
+++	} else {
+++		memset(bus->sprom.rxgainerr2ga, 0xff,
+++		       sizeof(bus->sprom.rxgainerr2ga));
+++	}
+++
++ 	SPEX(tempthresh, SSB_SPROM8_THERMAL, SSB_SPROM8_THERMAL_TRESH,
++ 	     SSB_SPROM8_THERMAL_TRESH_SHIFT);
++ 	SPEX(tempoffset, SSB_SPROM8_THERMAL, SSB_SPROM8_THERMAL_OFFSET,
++--- a/drivers/firmware/broadcom/bcm47xx_sprom.c
+++++ b/drivers/firmware/broadcom/bcm47xx_sprom.c
++@@ -95,6 +95,31 @@
++ #undef NVRAM_READ_VAL
++ 
++ /*
+++ * Read an RX gain error the way Broadcom's driver does: parse the variable
+++ * as an int and sign-extend its low @bits bits; wider values are truncated,
+++ * not rejected. -1 (not programmed) when the variable is absent or does not
+++ * parse.
+++ */
+++static void nvram_read_rxgainerr(const char *prefix, const char *name,
+++				 s8 *val, int bits, bool fallback)
+++{
+++	char buf[100];
+++	int err, var;
+++
+++	*val = -1;
+++	err = get_nvram_var(prefix, NULL, name, buf, sizeof(buf), fallback);
+++	if (err < 0)
+++		return;
+++	err = kstrtoint(strim(buf), 0, &var);
+++	if (err) {
+++		pr_warn("can not parse nvram name %s%s with value %s got %i\n",
+++			prefix, name, buf, err);
+++		return;
+++	}
+++	*val = sign_extend32(var, bits - 1);
+++}
+++
+++/*
++  * A comma-separated list of exactly n values, taken whole or not at all: a
++  * list that does not parse into n values, or has more, leaves the field as it
++  * was. Returns whether the field was set.
++@@ -492,9 +517,14 @@
++ 	ENTRY(0xfffff800, u16, pre, "dot11agduplrpo", dot11agduplrpo, 0, fb);
++ 
++ 	/* TODO: rev 11 support */
++-	ENTRY(0x00000700, u8, pre, "rxgainerr2ga0", rxgainerr2ga[0], 0, fb);
++-	ENTRY(0x00000700, u8, pre, "rxgainerr2ga1", rxgainerr2ga[1], 0, fb);
++-	ENTRY(0x00000700, u8, pre, "rxgainerr2ga2", rxgainerr2ga[2], 0, fb);
+++	if (0x00000700 & BIT(sprom->revision)) {
+++		nvram_read_rxgainerr(pre, "rxgainerr2ga0",
+++				     &sprom->rxgainerr2ga[0], 6, fb);
+++		nvram_read_rxgainerr(pre, "rxgainerr2ga1",
+++				     &sprom->rxgainerr2ga[1], 5, fb);
+++		nvram_read_rxgainerr(pre, "rxgainerr2ga2",
+++				     &sprom->rxgainerr2ga[2], 5, fb);
+++	}
++ 	ENTRY(0x00000700, u8, pre, "rxgainerr5gla0", rxgainerr5gla[0], 0, fb);
++ 	ENTRY(0x00000700, u8, pre, "rxgainerr5gla1", rxgainerr5gla[1], 0, fb);
++ 	ENTRY(0x00000700, u8, pre, "rxgainerr5gla2", rxgainerr5gla[2], 0, fb);
++--- a/include/linux/ssb/ssb.h
+++++ b/include/linux/ssb/ssb.h
++@@ -143,7 +143,7 @@
++ 	u16 mcs5ghpo[8];
++ 	u8 opo;
++ 
++-	u8 rxgainerr2ga[3];
+++	s8 rxgainerr2ga[3];	/* -1: not programmed */
++ 	u8 rxgainerr5gla[3];
++ 	u8 rxgainerr5gma[3];
++ 	u8 rxgainerr5gha[3];
++--- a/include/linux/ssb/ssb_regs.h
+++++ b/include/linux/ssb/ssb_regs.h
++@@ -605,6 +605,13 @@
++ #define SSB_SPROM8_STBCPO		0x0194
++ #define SSB_SPROM8_BW40PO		0x0196
++ #define SSB_SPROM8_BWDUPPO		0x0198
+++#define SSB_SPROM8_RXGAINERR_2G		0x019A
+++#define  SSB_SPROM8_RXGAINERR_2GA0	0x003f
+++#define  SSB_SPROM8_RXGAINERR_2GA0_SHIFT	0
+++#define  SSB_SPROM8_RXGAINERR_2GA1	0x07c0
+++#define  SSB_SPROM8_RXGAINERR_2GA1_SHIFT	6
+++#define  SSB_SPROM8_RXGAINERR_2GA2	0xf800
+++#define  SSB_SPROM8_RXGAINERR_2GA2_SHIFT	11
++ 
++ /* SROM revision 10: the rev 8 layout plus these */
++ #define SSB_SPROM10_CCKPWROFFSET	0x01B4
 diff --git a/tools/Makefile b/tools/Makefile
-index e2b7194676..f73a6938f5 100644
+index e2b719467681d2..f73a6938f57a99 100644
 --- a/tools/Makefile
 +++ b/tools/Makefile
 @@ -17,7 +17,7 @@ ifeq ($(CONFIG_EXTERNAL_TOOLCHAIN),)
@@ -1699,7 +1911,7 @@ index e2b7194676..f73a6938f5 100644
  endif
  ifneq ($(CONFIG_SDK)$(CONFIG_TARGET_INITRAMFS_COMPRESSION_BZIP2),)
 diff --git a/tools/b43-tools/Makefile b/tools/b43-tools/Makefile
-index a23d19177a..bb051d3f7a 100644
+index a23d19177abcf5..bb051d3f7a5f85 100644
 --- a/tools/b43-tools/Makefile
 +++ b/tools/b43-tools/Makefile
 @@ -22,8 +22,8 @@ define Host/Compile

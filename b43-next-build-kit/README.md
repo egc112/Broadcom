@@ -273,6 +273,43 @@ microcode for core revisions 2-4, so those cores are not covered. For the boards
 v2-otp get `-ht` on their line in `2-B43-2`; the R7000 and the EA6900 need nothing extra. A board on kmod-b43
 keeps `b43-firmware` (5.100.138, in `/lib/firmware/b43`) and is not affected.
 
+## Testing the Wi-Fi throughput
+
+Measure only the Wi-Fi: run [iperf3](https://iperf.fr/iperf-download.php) between a client on Wi-Fi (laptop, phone)
+and another PC wired to the router's LAN, not to the router itself. iperf3 on the router uses the router's own CPU for
+the test traffic, which then competes with the Wi-Fi driver. On the wired PC run `iperf3 -s`; on the Wi-Fi client:
+
+```
+iperf3 -c <wired PC> -t 30        # upload: client -> router -> PC
+iperf3 -c <wired PC> -t 30 -R     # download: PC -> router -> client
+```
+
+Test each direction on its own (not `--bidir`), with 30 s runs, and check on the client that it really uses the Wi-Fi
+(not a wired link or another network).
+
+**What to expect: the download is slower than the upload.** With b43-next the router sending to the client (download)
+is usually clearly slower than the client sending to the router (upload). Our R7000 at 5 GHz VHT80 with a 3-stream
+client: about 410 Mbit/s down against about 505 up. This is normal for this driver and not a fault of your router:
+- **Upload:** the client's Wi-Fi chip and firmware build the aggregates (A-MPDUs) and do the hard work; the router
+  only receives them and answers with a block ack, which its hardware does.
+- **Download:** b43-next hands every frame to the radio from the router's CPU (a 1 GHz dual-core ARM), and each
+  transmit status comes back through the driver. That is much more CPU work per frame, and the aggregates come out
+  smaller than a modern client's firmware makes them.
+- **No TX beamforming:** b43-next does not beamform its transmissions, while a modern client may beamform its upload
+  to the router.
+- **Retransmissions and rate control:** frames the client misses are sent again, and the rate the router picks for
+  the client costs or gains the most on the download. iperf3's `Retr` column shows the retransmissions.
+- **Receiver overload:** with the client a few centimetres from the router (signal stronger than about -30 dBm) the
+  receivers are overloaded, which by itself costs rate and gives retransmissions. Test with a metre or two between
+  them (as @flatstik notes in [aleferri/b43-next#122](https://github.com/aleferri/b43-next/issues/122#issuecomment-7725420224)).
+- **5 GHz TX power and the primary channel:** b43-next picks the 5 GHz TX power limits by the primary channel, also
+  in an 80 MHz channel ([aleferri/b43-next#90](https://github.com/aleferri/b43-next/issues/90)); with primary 36 we
+  measured the router about 7 dB weaker than with primary 40 in the same 36-48 block. If the download is low on 36,
+  try 40 or 44.
+
+For more throughput on the router's side (RPS for the Wi-Fi interfaces, a fixed interrupt layout, GRO), see the
+[performance kit](../bcm53xx-performance-kit/README.md).
+
 ## Known issues
 
 - With `legacy_rates` off (the OpenWrt default) the AP beacons at 6 Mb/s and does not answer probe

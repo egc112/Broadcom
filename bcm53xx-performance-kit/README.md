@@ -311,6 +311,45 @@ PPPoE: the server was another OpenWrt host on the WAN side (`pppoe-server`, kern
 `wan` (PPPoE session frames) and conntrack (`[OFFLOAD]`). UDP with three parallel streams, because one stream from
 that host could not send faster than about 460 Mbit/s.
 
+## Testing the throughput, and what to expect
+
+Measure the routing through the router, not the router itself: run [iperf3](https://iperf.fr/iperf-download.php)
+between a PC on the WAN side (or a second router acting as WAN) and a PC wired to the LAN, both on Ethernet. iperf3
+on the router itself uses the router's CPU for the test traffic and measures that, not the forwarding. On one PC run
+`iperf3 -s`; on the other `iperf3 -c <server> -t 30` and with `-R` for the other direction. For Wi-Fi, test from a
+Wi-Fi client to a wired LAN PC, see [Testing the Wi-Fi throughput](../b43-next-build-kit/README.md#testing-the-wi-fi-throughput)
+in the b43-next kit.
+
+**What to expect** (wired, one TCP stream, IPv4 with NAT):
+- **Hardware flow offloading (the FA):** gigabit line rate, about 940 Mbit/s each way and both ways at once, with
+  the CPU idle (0-4 %). Measured on the R7000, R6400 v1/v2 and EA6900, see [Tested](#tested).
+- **Software flow offloading only:** clearly below line rate, limited by the CPU (about 520-580 Mbit/s on these
+  boards); switching GRO off on the WAN port makes downloads 35-75 % faster, see
+  [GRO off](#gro-off-for-software-flow-offloading).
+- **No flow offloading:** slower again, every packet goes through the full network stack.
+- Not accelerated by the FA, also with hardware offloading on: PPPoE (stays in the software flowtable), NAT66, and
+  Wi-Fi traffic (the radios do not sit behind the switch).
+
+**Hardware flow offloading only works when:**
+- the SoC's switch has the accelerator: switch revision 3 or later, or a BCM47094; on older ones b53 refuses the
+  accelerator's tag and the traffic stays in software;
+- the board has the CPU port patches (376: port 8 as CPU port, 377: port 5 as second CPU port) or, as the RT-N18U and
+  EA6900, port 5 in its device tree: the FA needs two CPU ports, see [Which boards](#flow-accelerator);
+- it is switched on in LuCI, **Network > Firewall > General Settings > Flow offloading type**: hardware flow
+  offloading (in `/etc/config/firewall`: `option flow_offloading '1'` and `option flow_offloading_hw '1'`), saved,
+  and then the router is **rebooted**. Without the reboot the FA is not in the path, even with the option on.
+
+**Check that the FA is on and working** (after the reboot):
+- `dmesg | grep "flow accelerator"`. Good: `flow accelerator tag: switched eth0 eth2 to brcm-prepend for hardware
+  flow offloading` (the conduits may differ) and the bgmac line `flow accelerator in the path (prepended tag)`. If
+  it says `keeping brcm` or `back to brcm`, the FA is not used; the rest of the line says why (for example
+  `... is the only CPU port, the traps need a second one`, or `the switch refused brcm-prepend`).
+- `cat /sys/class/net/eth2/dsa/tagging` shows `brcm-prepend` (with the FA) instead of `brcm`.
+- During a transfer through the router: `grep -c HW_OFFLOAD /proc/net/nf_conntrack` counts the connections the FA
+  carries. `[OFFLOAD]` instead of `[HW_OFFLOAD]` means software flow offloading only (no reboot yet, PPPoE, or the
+  FA not in the path). The CPU (`top`) stays almost idle during a gigabit transfer.
+- The FA counts packets, not bytes: byte counters of offloaded connections stop growing, which is expected.
+
 ## How this kit is made, and why
 
 **Three kits.** b43-next (Wi-Fi, on its way into OpenWrt via openwrt/openwrt#26717) and the flow accelerator

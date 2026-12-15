@@ -287,6 +287,12 @@ iperf3 -c <wired PC> -t 30 -R     # download: PC -> router -> client
 Test each direction on its own (not `--bidir`), with 30 s runs, and check on the client that it really uses the Wi-Fi
 (not a wired link or another network).
 
+**Expect a large spread.** Wi-Fi throughput varies a lot from run to run and from day to day: with the distance and
+walls between client and router, the client's orientation, other networks and devices on the same or overlapping
+channels (also your own), interference (microwaves, Bluetooth, USB 3), the channel width the client gets, and on
+DFS channels radar checks. Repeat each test several times and compare averages, change one thing at a time, and
+compare drivers or settings only under the same conditions, ideally the same day and in the same place.
+
 **What to expect: the download is slower than the upload.** With b43-next the router sending to the client (download)
 is usually clearly slower than the client sending to the router (upload). Our R7000 at 5 GHz VHT80 with a 3-stream
 client: about 410 Mbit/s down against about 505 up. This is normal for this driver and not a fault of your router:

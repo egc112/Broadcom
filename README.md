@@ -25,8 +25,10 @@ BCM4709 and BCM47094 device trees differ from the BCM4708 one in the serial cons
 USB 3 PHY, so on such a unit the serial console and USB 3 may not work right.
 
 Other variants, such as the RT-AC68P, the RT-AC1900P and the other RT-AC68U hardware revisions, are not in OpenWrt's
-list and nobody has reported them to us. Those with a BCM4708 or BCM4709 and two BCM4360 radios (for example the
-RT-AC68U V3 and the RT-AC68P) are the same kind of hardware and will probably work, but that is untested.
+list. Those with a BCM4708, BCM4709 or BCM47094 and two BCM4360 radios are the same kind of hardware and will probably
+work, but that is untested with this image. One report so far: an RT-AC68U V3 (BCM47094, two BCM4360 radios, front-end
+control 6) runs b43-next on both radios, on its owner's own build rather than this image
+([aleferri/b43-next#122](https://github.com/aleferri/b43-next/issues/122)).
 
 **Check before you flash:** this image only runs on a Broadcom BCM4708, BCM4709 or BCM47094 (ARMv7, Cortex-A9). On the
 stock firmware, `cat /proc/cpuinfo` must show `ARMv7` / `CPU architecture: 7`. Later ASUS revisions on a different

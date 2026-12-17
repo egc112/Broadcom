@@ -333,6 +333,55 @@ client: about 410 Mbit/s down against about 505 up. This is normal for this driv
 For more throughput on the router's side (RPS for the Wi-Fi interfaces, a fixed interrupt layout, GRO), see the
 [performance kit](../bcm53xx-performance-kit/README.md).
 
+## Debug output and a debug build
+
+**Log level (any build).** The module parameter `verbose` sets what b43-next logs: `0` errors, `1` + warnings,
+`2` + info (the default), `3` + debug messages. Change it on the router without a reload:
+
+```
+echo 3 > /sys/module/b43_next/parameters/verbose     # debug messages on
+echo 2 > /sys/module/b43_next/parameters/verbose     # back to the default
+```
+
+or for good: add `verbose=3` to the b43-next line in `/etc/modules.d/` (e.g. `b43-next verbose=3`) and reboot.
+The messages show in `logread` as `b43-phyN debug: ...`. Level 3 makes the log busier; use it to catch a problem,
+for example: set it, wait for the next stall, then send the `logread` output with your report.
+
+**Debug build.** Two build options add more, for testing only (not for an image you hand to others):
+
+- `B43_NEXT_DEBUG=y`:
+  - makes `verbose=3` the default;
+  - adds the AC-PHY bring-up markers (`AC-PHY: <function>: <step>`), which a normal build leaves out;
+  - adds debugfs under `/sys/kernel/debug/b43_next/phyN/`:
+    - `txstat`: the recent TX statuses;
+    - `restart`: forces a controller restart;
+    - `debug_*` switches for more output (DMA, firmware, keys, TX power, statistics);
+    - `mmio*`/`shm*` read and write files that give root direct access to the chip's registers and shared memory;
+  - adds per-ring DMA statistics and stricter internal checks (a wrong PHY pointer then crashes at once instead of
+    corrupting something quietly).
+- `B43_NEXT_CALSTAT=y` (needs `B43_NEXT_DEBUG=y`): the calibration statistics, what each calibration measured,
+  decided and computed. Under `/sys/kernel/debug/b43_next/phyN/cal/`:
+  - `echo 1 > cal/enable` clears earlier statistics and starts recording;
+  - `cal/all` lists every entry in the order it was recorded, `cal/<calibration>/<entry>` holds the latest value
+    or a ring of the last ones;
+  - copy the results before `echo 0 > cal/enable`, which stops recording and frees the data.
+
+  The details are in b43-next's
+  [Hitchhiker's guide](https://github.com/aleferri/b43-next/blob/main/docs/hitchhikers-guide.md#the-calibration-statistics).
+
+The OpenWrt package has no menu option for them yet. After applying the kit, add them to the package's make flags,
+then build the module again (or the whole image):
+
+```
+sed -i 's/^PKG_MAKE_FLAGS := CONFIG_MAC80211=m/& B43_NEXT_DEBUG=y B43_NEXT_CALSTAT=y/' package/kernel/b43-next/Makefile
+make package/kernel/b43-next/{clean,compile} V=s
+```
+
+debugfs needs `CONFIG_KERNEL_DEBUG_FS=y`, OpenWrt's default. Install the new `kmod-b43-next` package from
+`bin/targets/bcm53xx/generic/packages/` (or flash the new image); the module must come from the same build tree as
+the image on the router. Outside OpenWrt the same options are plain make variables:
+`make B43_NEXT_DEBUG=y B43_NEXT_CALSTAT=y`.
+
 ## Known issues
 
 - With `legacy_rates` off (the OpenWrt default) the AP beacons at 6 Mb/s and does not answer probe

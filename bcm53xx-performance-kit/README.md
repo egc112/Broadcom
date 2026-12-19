@@ -416,16 +416,27 @@ One trap for testing: an old Windows 10 PC as a LAN host reset its link under th
 **Testing it yourself.** The 2 Gbit/s needs no setting: any image with kernel 6.18.66 or later has it on every
 Northstar switch, so `uname -r` is the check. The interface speed does not show it: `ethtool eth2` and
 `/sys/class/net/eth2/speed` (eth2 is the CPU interface behind port 8) report the device tree's fixed 1000 Mbit/s
-link, not port 8's real speed, which only a switch register holds. To see the difference in throughput:
+link, not port 8's real speed, which only a switch register holds.
 
-- one host on a LAN port and one on the WAN side, in the network the router's WAN port is in, so the internet
-  connection is not the limit; both with a 1 Gbit/s link;
+To see the difference in throughput, run a download and an upload at the same time with **four hosts, two pairs**,
+so that no host sends and receives at once:
+
+| Pair | Sender | Receiver |
+|---|---|---|
+| download | WAN-side host A | LAN host C (`iperf3 -s`) |
+| upload | LAN host D (`iperf3 -s`, reached with `-R`) | WAN-side host B |
+
+- A and B in the network the router's WAN port is in, so the internet connection is not the limit; C and D on LAN
+  ports; all four with a 1 Gbit/s link;
 - hardware flow offloading on (Network → Firewall, "Routing/NAT Offloading");
-- both directions at the same time, from the LAN host: `iperf3 -c <WAN host> --bidir -t 30`.
+- two port forwards on the router, for example WAN port 5201 to C and 5203 to D;
+- start both at once: on A `iperf3 -c <router WAN address> -p 5201 -P 4 -t 50`, on B
+  `iperf3 -c <router WAN address> -p 5203 -R -t 50`.
 
-Expect about 930 + 940 Mbit/s, against roughly 620 + 640 with port 8 at 1 Gbit/s (the table above). One
-direction at a time reaches about 940 either way, with or without the fix, so a normal speed test cannot show it.
-For IPv6 the WAN host needs a route back to the router's LAN prefix, else its replies go through your main router.
+Expect about 930 + 940 Mbit/s, against roughly 620 + 640 with port 8 at 1 Gbit/s (the table above). Two
+things do not show it: a speed test in one direction at a time (about 940 either way, with or without the fix),
+and one host pair with `iperf3 --bidir`. A host that sends and receives at full rate at once holds back one
+direction itself: one PC with `--bidir` gives about 930 + 450-500 here, while each direction alone is at line rate.
 
 **PPPoE stays in software (760).** The accelerator cannot add or remove a PPPoE header. Without 760 the driver
 took the direction from the WAN (the flowtable describes it as plain IP), whose entry never matched, and conntrack

@@ -19,14 +19,20 @@ chk() { # repo num
   fi
 }
 B=aleferri/b43-next
-for n in 87 74 59 20 82 77 76 86 54 18; do chk $B $n; done
+for n in 144 137 135 134 133 124 123 122 119 111 109 107 106 105 104 102 40 95 91 90 87 20 77 76 86 54 18; do chk $B $n; done
 echo "--- b43-next other issues/PRs updated since $SINCE:"
 gh api "repos/$B/issues?state=all&since=$SINCE&per_page=50" --jq '.[] | "  #\(.number) \(.state) \(.updated_at) \(.user.login) \(if .pull_request then "PR" else "issue" end): \(.title)"' 2>&1
 echo "--- b43-next commits since $SINCE:"
 gh api "repos/$B/commits?since=$SINCE&per_page=50" --jq '.[] | "  \(.sha[0:7]) \(.commit.committer.date) \(.commit.author.name): \(.commit.message | split("\n")[0])"' 2>&1
 echo "--- b43-next main head:"; gh api repos/$B/commits/main --jq '"  \(.sha[0:7]) \(.commit.committer.date)"' 2>&1
+# aleferri's OpenWrt fork (12-16: b43-next CALSTAT package option, default y, + START=11 init script on branch a4100n
+# 24a98967a6; generic-x86 e202696dc8): commits since SINCE on every branch, to see if it moves towards #26717.
+echo "--- aleferri/openwrt-dev, commits since SINCE per branch:"
+if ! brs=$(gh api 'repos/aleferri/openwrt-dev/branches?per_page=100' --jq '.[].name' 2>&1); then echo "  ERROR: $brs"; else
+  for br in $brs; do gh api "repos/aleferri/openwrt-dev/commits?sha=$br&since=$SINCE&per_page=30" --jq ".[] | \"  $br \(.sha[0:10]) \(.commit.committer.date): \(.commit.message | split(\"\\n\")[0])\"" 2>&1; done
+fi
 O=openwrt/openwrt
-for n in 26717 27206 27196 27148 26789 25131 26981 26970 27092 26806 12904; do chk $O $n; done
+for n in 27550 26717 27237 27276 27206 27196 27148 26789 25131 26970 27092 26806 12904 25164; do chk $O $n; done
 
 # --- netdev patchwork: patches (any state) submitted since SINCE whose name matches a term; errors printed.
 PW_SINCE=${SINCE%Z}

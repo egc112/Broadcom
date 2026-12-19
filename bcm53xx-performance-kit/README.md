@@ -413,6 +413,20 @@ and upload at once (28 minutes on the R6400 v2, 30 on the EA6900), showed no lin
 One trap for testing: an old Windows 10 PC as a LAN host reset its link under the pause frames at 2 Gbit/s
 (upload 0); a laptop on the same port did not.
 
+**Testing it yourself.** The 2 Gbit/s needs no setting: any image with kernel 6.18.66 or later has it on every
+Northstar switch, so `uname -r` is the check. The interface speed does not show it: `ethtool eth2` and
+`/sys/class/net/eth2/speed` (eth2 is the CPU interface behind port 8) report the device tree's fixed 1000 Mbit/s
+link, not port 8's real speed, which only a switch register holds. To see the difference in throughput:
+
+- one host on a LAN port and one on the WAN side, in the network the router's WAN port is in, so the internet
+  connection is not the limit; both with a 1 Gbit/s link;
+- hardware flow offloading on (Network → Firewall, "Routing/NAT Offloading");
+- both directions at the same time, from the LAN host: `iperf3 -c <WAN host> --bidir -t 30`.
+
+Expect about 930 + 940 Mbit/s, against roughly 620 + 640 with port 8 at 1 Gbit/s (the table above). One
+direction at a time reaches about 940 either way, with or without the fix, so a normal speed test cannot show it.
+For IPv6 the WAN host needs a route back to the router's LAN prefix, else its replies go through your main router.
+
 **PPPoE stays in software (760).** The accelerator cannot add or remove a PPPoE header. Without 760 the driver
 took the direction from the WAN (the flowtable describes it as plain IP), whose entry never matched, and conntrack
 showed `[HW_OFFLOAD]` for a connection that ran in software. 760 refuses both directions of a PPPoE connection.

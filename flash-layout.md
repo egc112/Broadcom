@@ -1,12 +1,13 @@
 # Flash layout and free space on the Northstar test routers
 
-How much room OpenWrt gets on the 128 MiB NAND of each of our test routers, measured on our own units, and why
-the R7000 gets only a quarter of it. All four run OpenWrt main with the kernel's `bcm47xxpart` partition parser
-(the device trees have no fixed partitions).
+How much room OpenWrt gets on the 128 MiB NAND of each of our test routers, measured on our own units, why
+the R7000 gets only a quarter of it, and what the boot loader changes on the EA6900. All four run OpenWrt main
+with the kernel's `bcm47xxpart` partition parser (the device trees have no fixed partitions).
 
 | Router | Firmware area | UBI | Free in the overlay |
 |---|---|---|---|
-| Linksys EA6900 (XVortex CFE) | 126 MiB | 122 MiB | 90.9 MiB |
+| Linksys EA6900, XVortex CFE | 126 MiB | 122 MiB | 90.9 MiB |
+| Linksys EA6900, stock CFE (derived, not measured) | 31 or 95 MiB | 27 or 91 MiB | ~11 or ~60 MiB |
 | Netgear R6400 v1 | 112 MiB | 108 MiB | 78.2 MiB |
 | Netgear R6400 v2 | 112 MiB | 108 MiB | 78.7 MiB |
 | Netgear R7000 | **32 MiB** | 28 MiB | ~12 MiB |
@@ -27,19 +28,49 @@ df -h /overlay
 the next known block starts: on the Netgears that is the vendor's `board_data`, followed by `POT` and `ML`. These
 vendor areas are mapped read-only. So the size of the firmware area depends on where the vendor put `board_data`.
 
-## Linksys EA6900 (XVortex CFE)
+## Linksys EA6900: XVortex CFE versus the stock Linksys CFE
+
+How much flash OpenWrt gets on the EA6900 depends on the boot loader. Both CFEs use the same first 2 MiB:
 
 | Area | Range | Size |
 |---|---|---|
 | boot (CFE) | 0x0000000-0x0080000 | 512 KiB |
 | nvram | 0x0080000-0x0180000 | 1 MiB |
 | devinfo (factory radio calibration, never erase) | 0x0180000-0x0200000 | 512 KiB |
-| **firmware** | 0x0200000-0x8000000 | **126 MiB** |
 
-Spansion S34ML01G1. The XVortex (Asus-style) CFE boots one image, so `bcm47xxpart` finds one TRX and lets the
-firmware run to the end of the flash. With the stock Linksys CFE the flash holds two image slots (dual boot):
-`bcm47xxpart` then calls the slot that `bootpartition` points to `firmware` and the other one `failsafe`, so OpenWrt
-gets less. We have not measured a unit with the stock CFE.
+### XVortex (Asus-style) CFE: 126 MiB, measured
+
+| Area | Range | Size |
+|---|---|---|
+| **firmware** | 0x0200000-0x8000000 | **126 MiB**: kernel 4 MiB + UBI 122 MiB |
+
+The XVortex CFE boots one image, from 0x200000. Our unit (Spansion S34ML01G1) has one TRX image, so
+`bcm47xxpart` lets the firmware run to the end of the flash: `rootfs_data` is 105.5 MiB and 90.9 MiB of it is
+free. How to replace the stock CFE: [linksys-ea6900](linksys-ea6900/README.md).
+
+### Stock Linksys CFE: 31 or 95 MiB, not measured
+
+The stock CFE is dual boot: it keeps two images of about 31 MiB each, at 0x200000 and 0x2100000 (from the
+[DD-WRT wiki](https://wiki.dd-wrt.com/wiki/Linksys_EA6900)), boots the one that nvram `bootpartition` names (0 or 1),
+and falls back to the other after `maxpartialboots` (default 3) incomplete boots. The stock firmware does not use the
+upper 64 MiB. A firmware upgrade from the stock web interface writes the image into the slot that is not running and
+switches `bootpartition` to it.
+
+`bcm47xxpart` ends each partition where the next one it finds starts, or at the end of the flash
+(`drivers/mtd/parsers/bcm47xxpart.c`). It finds both images, gives the one `bootpartition` names to OpenWrt as
+`firmware` and calls the other `failsafe`. So, assuming nothing else in the upper 64 MiB carries a magic it knows:
+
+| `bootpartition` | OpenWrt's `firmware` | `failsafe` (the other image) |
+|---|---|---|
+| 0 | 0x0200000-0x2100000 = **31 MiB**: kernel 4 MiB + UBI 27 MiB, roughly 11 MiB free (as the R7000 with 28 MiB) | 0x2100000-0x8000000 |
+| 1 | 0x2100000-0x8000000 = **95 MiB**: kernel 4 MiB + UBI 91 MiB, roughly 60 MiB free | 0x0200000-0x2100000 |
+
+Which one a unit gets after installing OpenWrt from the stock web interface depends on which slot was running before.
+sysupgrade writes only `firmware`, so the other slot keeps its image and stays the CFE's fallback. That is why
+OpenWrt resets `partialboots` on every boot of this router (as DD-WRT does): otherwise three interrupted boots
+would bring the old image back. These figures follow from the parser and the wiki's offsets; we have no unit with
+the stock CFE to confirm them, and reports are welcome. The image Makefile sets no `IMAGE_SIZE` here either, so a
+too-large image in the 31 MiB slot would only be caught when it is flashed.
 
 ## Netgear R6400 v1 and v2
 

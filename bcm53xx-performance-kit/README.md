@@ -123,7 +123,15 @@ Not changed: the RT-AC87U and RT-AC88U (port 5 has another use), the Meraki MR26
 
 **2 Gbit/s on port 8 (080/081).** Every frame the FA forwards crosses port 8 twice. Florian Fainelli's two fixes,
 in Linux v7.4 and since 6.18.66 in OpenWrt's kernel, run port 8 at 2 Gbit/s on every Northstar switch, as Broadcom's driver does.
-Background: [egc112/Broadcom#6](https://github.com/egc112/Broadcom/issues/6).
+Background: [egc112/Broadcom#6](https://github.com/egc112/Broadcom/issues/6). The commits:
+
+| Fix | Upstream | In 6.18.66 |
+|---|---|---|
+| net: ethernet: bgmac: preserve forced 2.5 Gbps link speed | [d4f3d2c04624](https://git.kernel.org/torvalds/c/d4f3d2c04624854d27aa948cd7bfc9d946faaac5) | [8b234b4f7ea3](https://git.kernel.org/stable/c/8b234b4f7ea3c096c723026383cba3acff757940) |
+| net: dsa: b53: restore the NSP IMP port 2 Gbps mode | [41af38324341](https://git.kernel.org/torvalds/c/41af38324341df9d769641d6485abb67fd5209ed) | [a9c82f128bef](https://git.kernel.org/stable/c/a9c82f128befaae1db1994906a10772e3bc20b46) |
+
+OpenWrt main has them since [b37e338a57](https://github.com/openwrt/openwrt/commit/b37e338a57) "kernel: bump 6.18 to 6.18.66"
+(2026-12-03).
 
 **PPPoE (760).** The FA cannot add or remove a PPPoE header: connections over a PPPoE WAN stay in the software
 flowtable (both directions), and conntrack shows them as `[OFFLOAD]`, not `[HW_OFFLOAD]`.
@@ -389,7 +397,7 @@ failsafe always gets you in to turn it off. The price: the tag can only change w
 down, which is during the boot, so switching the FA on takes one reboot.
 
 **2 Gbit/s on port 8 (080/081, Florian Fainelli).** Every frame the accelerator forwards crosses port 8 twice,
-so 1 Gbit/s on port 8 is too little for line rate in both directions. Florian's two fixes (Linux v7.4, in OpenWrt's 6.18.66: bgmac keeps
+so 1 Gbit/s on port 8 is too little for line rate in both directions. Florian's two fixes (Linux v7.4, in OpenWrt's 6.18.66, commits listed above: bgmac keeps
 the forced 2.5 Gbit/s speed in adjust_link, b53 forces 2000 with flow control on the CPU port) run port 8 at 2
 Gbit/s on every Northstar switch. Download and upload at once through NAT, in Mbit/s:
 

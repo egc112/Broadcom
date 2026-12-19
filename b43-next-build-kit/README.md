@@ -191,8 +191,9 @@ applies with `apply.sh` and, together with the other kits, from one flat folder 
 The `PKG_MIRROR_HASH` is made the way OpenWrt makes it (the same method reproduces #26717's own hash). Built
 on OpenWrt main 03e16606c9 for the RT-AC68U, EA6300 v1, EA6900, R6400 v1, v2 and v2-otp and the R7000, with
 `wpad-openssl` swapped in per device as described under [Build](#build): every image has `wpad-openssl` and no
-`wpad-basic-mbedtls`, `kmod-b43-next` 3e9ce8f8, and `-ac` plus `-n` (EA6300 v1) or `-ht` (R6400) firmware. Not
-yet flashed with this version.
+`wpad-basic-mbedtls`, `kmod-b43-next` 3e9ce8f8, and `-ac` plus `-n` (EA6300 v1) or `-ht` (R6400) firmware.
+Flashed on the R6400 v1 (settings kept): both radios come up (2.4 GHz channel 11, 5 GHz channel 52 at 80 MHz),
+with no driver warnings in the kernel log.
 
 2026-12-16, #26717 b5a63ae3c4 with b43-next main 8ad7231cf3 on OpenWrt main 627e6a5607 (Linux 6.18.67): the kit
 applies with `apply.sh` without offsets or fuzz; `make download` checks the kit's `PKG_MIRROR_HASH`; built from the

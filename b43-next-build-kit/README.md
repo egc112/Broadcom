@@ -382,6 +382,53 @@ debugfs needs `CONFIG_KERNEL_DEBUG_FS=y`, OpenWrt's default. Install the new `km
 the image on the router. Outside OpenWrt the same options are plain make variables:
 `make B43_NEXT_DEBUG=y B43_NEXT_CALSTAT=y`.
 
+## Log messages: what is normal
+
+A boot log (`dmesg`, `logread`) of these routers holds a number of warnings and "failed" lines that look worrying
+but are normal. They show on the R6400 v1, the R7000 and the EA6900 alike (OpenWrt main, 6.18 kernel), and on
+stock OpenWrt without b43-next as well, unless noted.
+
+**At boot, all three routers:**
+
+| Message | What it means |
+|---|---|
+| `CPU: WARNING: CPU(s) started in wrong/inconsistent modes (primary CPU mode 0x13)` | The bootloader (CFE) starts the CPUs that way; harmless on every Northstar router |
+| `bcma-host-soc 18000000.axi: bus0: bcma_of_get_irq() failed with rc=-22` (8 or 9 times) | Cores of the chip that have no interrupt in the device tree; nothing uses them |
+| `bgmac_bcma bcma0:N: Support for Roboswitch not implemented` | The Ethernet driver leaves the switch to its own driver (b53), as it should |
+| `bgmac_bcma bcma0:6: Unsupported core_unit 3` and `probe with driver bgmac_bcma failed with error -524` | The chip's fourth Ethernet core, which these routers don't use |
+| `pci 000N:00:00.0: bridge configuration invalid ([bus 00-00]), reconfiguring` | The kernel sets up the PCIe bridges itself; normal |
+| `bcma-pci-bridge …: Invalid SPROM read from the PCIe card, trying to use fallback SPROM` | The radios have no SPROM of their own; their calibration comes from the router's NVRAM (the "fallback SPROM"), as intended |
+| `Failed to create device link (0x180) with supplier regulator-usb… for /axi@18000000/usb…` | A device tree detail; USB works |
+| `gpio gpiochip0: Static allocation of GPIO base is deprecated, use dynamic allocation.` | A notice for driver developers |
+| `check access for rdinit=/init failed: -2, ignoring` | Normal for OpenWrt, which has no initramfs here |
+| `mtdblock: MTD device 'nvram' is NAND, please consider using UBI block devices instead.` | A notice; OpenWrt reads the NVRAM this way on purpose |
+
+**On one router only:**
+
+| Router | Message | What it means |
+|---|---|---|
+| EA6900 | `bgmac_bcma bcma0:4: Invalid MAC addr: 00:00:00:00:00:00` and `Using random MAC: …` | The NVRAM has no address for the second Ethernet port (`et1macaddr`); that port (eth1) is not used and stays down, so a random address is fine. The LAN, WAN and Wi-Fi addresses are the router's own |
+| R7000 | `leds bcm53xx:white:usb3: Failed to get trigger sources for /leds/led-usb3` (a few times) | The USB 3 LED's device tree entry; the LED works. The R6400 had the same warning until [openwrt/openwrt#26631](https://github.com/openwrt/openwrt/pull/26631); for the R7000 it is fixed in [openwrt/openwrt#26970](https://github.com/openwrt/openwrt/pull/26970) |
+
+**From b43-next, at every load or `wifi` reload (log level 2, the default):** `Broadcom NNNN WLAN found`,
+`Found PHY: …`, `Found Radio: …`, `Loading firmware version 784.2 …`, a block of about ten `beaconing: …` lines
+per radio (a summary of the beacon set-up), `phy-ac: set_channel chN … start`, and the interfaces' `entered
+promiscuous mode` / `entered allmulticast mode`.
+
+**From b43-next while it runs, harmless:**
+
+- `RX descriptor underrun`: under a heavy upload the receive ring was full for a moment; the driver empties it
+  again and the throughput is not affected (see Known issues).
+- `PHY transmission error; first TX fault saved by the ucode: …` on the 5 GHz radio now and then, followed by a
+  block of `TX fault: …` lines laid out like the `beaconing: …` block: information about that one fault (see Known
+  issues).
+- `TX status on DMA ring N with the cookie of the last one (…): taken for slot …` (b43-next from 2026-12-18 on): a
+  few times a day on the BCM4360; the driver recognised a known firmware quirk and handled it.
+
+**Worth a report** (with the `logread` output around it): `Out of order TX status report on DMA ring …`, a
+`Controller RESET` or `Controller restarted` line, `PSM watchdog`, a `WARNING:` or `BUG:` with a call trace, or Wi-Fi
+that stops passing traffic.
+
 ## Known issues
 
 - With `legacy_rates` off (the OpenWrt default) the AP beacons at 6 Mb/s and does not answer probe

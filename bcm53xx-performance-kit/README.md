@@ -185,20 +185,34 @@ service irqbalance restart
 ```
 
 and pin them in `/etc/rc.local`, before `exit 0`. This finds them by name and hardware line, so it does not
-depend on the interrupt numbers (the lines are the EA6900's; check yours in `/proc/interrupts`):
+depend on the interrupt numbers (the lines are those of the EA6900 and the R6400 v1 and v2; check yours in
+`/proc/interrupts`). It keeps trying for up to two minutes in the background, because a radio's interrupt may only
+appear after `rc.local` has run: on the EA6900 the 5 GHz one came 2 seconds later, and a single try would have left
+it wherever irqbalance put it. Each pin is logged (`logread | grep irqpin`):
 
 ```sh
 # eth2 and the 2.4 GHz radio on core 1, the 5 GHz radio on core 0
 pin() {
 	i=$(awk -v p="$1" '$0 ~ p { sub(":", "", $1); print $1; exit }' /proc/interrupts)
-	[ -n "$i" ] && echo "$2" > /proc/irq/$i/smp_affinity
+	[ -n "$i" ] || return 1
+	echo "$2" > /proc/irq/$i/smp_affinity && logger -t irqpin "$3: irq $i -> mask $2"
 }
-pin " eth2$" 2
-pin "GIC-0 163 Level" 2   # 2.4 GHz radio
-pin "GIC-0 169 Level" 1   # 5 GHz radio
+(
+	n=0; e=1; g=1; a=1
+	while [ $n -lt 60 ] && [ $((e + g + a)) -gt 0 ]; do
+		[ $e = 1 ] && pin " eth2$" 2 "eth2" && e=0
+		[ $g = 1 ] && pin "GIC-0 163 Level" 2 "b43 2.4 GHz" && g=0
+		[ $a = 1 ] && pin "GIC-0 169 Level" 1 "b43 5 GHz" && a=0
+		[ $((e + g + a)) -gt 0 ] && sleep 2
+		n=$((n + 1))
+	done
+	[ $((e + g + a)) -gt 0 ] && logger -t irqpin "not all pinned (eth2 $e, 2.4 GHz $g, 5 GHz $a)"
+) &
 ```
 
-With this layout the EA6900's 5 GHz download was back at about 360 Mbit/s.
+With this layout the EA6900's 5 GHz download was back at about 360 Mbit/s. On the R6400 v1 (2026-12-19, b43-next, a
+5 GHz station through the router's NAT) it gave the best TCP download, 432 Mbit/s, against 400 with irqbalance's
+choice of `eth2` and the 5 GHz radio on core 0; a UDP download went from 145 to 439 Mbit/s.
 
 ## GRO off for software flow offloading
 

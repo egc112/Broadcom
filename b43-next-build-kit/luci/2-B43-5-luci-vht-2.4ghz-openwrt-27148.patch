@@ -1,11 +1,11 @@
 openwrt/openwrt#27148 (0db2e3a601) commit 9: LuCI offers VHT20/VHT40 ('QAM-256') in 802.11n mode on 2.4 GHz. The PR
-carries it as feeds/luci/.../patches/001-luci-vht.patch, which no build applies; here as a feed patch, refreshed on luci 13c437d.
+carries it as feeds/luci/.../patches/001-luci-vht.patch, which no build applies; here as a feed patch, refreshed on luci 1210823.
 
 diff --git a/modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js b/modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js
-index 52143f8..379c7cd 100644
+index 69a9231..5d2e75b 100644
 --- a/modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js
 +++ b/modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js
-@@ -385,7 +385,9 @@ var CBIWifiFrequencyValue = form.Value.extend({
+@@ -415,7 +415,9 @@ var CBIWifiFrequencyValue = form.Value.extend({
  				'': [ '', '-', { available: true } ],
  				'n': [
  					'HT20', '20 MHz', { available: htmodelist.HT20 },
@@ -16,7 +16,7 @@ index 52143f8..379c7cd 100644
  				],
  				'ac': [
  					'VHT20', '20 MHz', { available: htmodelist.VHT20 },
-@@ -508,6 +510,7 @@ var CBIWifiFrequencyValue = form.Value.extend({
+@@ -538,6 +540,7 @@ var CBIWifiFrequencyValue = form.Value.extend({
  		const hwval = uci.get('wireless', section_id, 'hwmode');
  		const chval = uci.get('wireless', section_id, 'channel');
  		const bandval = uci.get('wireless', section_id, 'band');
@@ -24,7 +24,7 @@ index 52143f8..379c7cd 100644
  
  		this.setValues(mode, this.modes);
  
-@@ -516,6 +519,8 @@ var CBIWifiFrequencyValue = form.Value.extend({
+@@ -546,6 +549,8 @@ var CBIWifiFrequencyValue = form.Value.extend({
  			mode.value = 'be';		
  		else if (/HE20|HE40|HE80|HE160/.test(htval))
  			mode.value = 'ax';

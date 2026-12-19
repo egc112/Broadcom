@@ -1,0 +1,106 @@
+# Flash layout and free space on the Northstar test routers
+
+How much room OpenWrt gets on the 128 MiB NAND of each of our test routers, measured on our own units, and why
+the R7000 gets only a quarter of it. All four run OpenWrt main with the kernel's `bcm47xxpart` partition parser
+(the device trees have no fixed partitions).
+
+| Router | Firmware area | UBI | Free in the overlay |
+|---|---|---|---|
+| Linksys EA6900 (XVortex CFE) | 126 MiB | 122 MiB | 90.9 MiB |
+| Netgear R6400 v1 | 112 MiB | 108 MiB | 78.2 MiB |
+| Netgear R6400 v2 | 112 MiB | 108 MiB | 78.7 MiB |
+| Netgear R7000 | **32 MiB** | 28 MiB | ~12 MiB |
+
+The firmware area holds the kernel (4 MiB) and the UBI device, whose `rootfs_data` volume is the overlay. Measured
+with:
+
+```sh
+cat /proc/mtd
+dmesg | grep -A20 bcm47xxpart
+ubinfo -a
+df -h /overlay
+```
+
+## How bcm47xxpart decides
+
+`bcm47xxpart` scans the flash for known magics. The firmware partition starts at the first TRX image and ends where
+the next known block starts: on the Netgears that is the vendor's `board_data`, followed by `POT` and `ML`. These
+vendor areas are mapped read-only. So the size of the firmware area depends on where the vendor put `board_data`.
+
+## Linksys EA6900 (XVortex CFE)
+
+| Area | Range | Size |
+|---|---|---|
+| boot (CFE) | 0x0000000-0x0080000 | 512 KiB |
+| nvram | 0x0080000-0x0180000 | 1 MiB |
+| devinfo (factory radio calibration, never erase) | 0x0180000-0x0200000 | 512 KiB |
+| **firmware** | 0x0200000-0x8000000 | **126 MiB** |
+
+Spansion S34ML01G1. The XVortex (Asus-style) CFE boots one image, so `bcm47xxpart` finds one TRX and lets the
+firmware run to the end of the flash. With the stock Linksys CFE the flash holds two image slots (dual boot):
+`bcm47xxpart` then calls the slot that `bootpartition` points to `firmware` and the other one `failsafe`, so OpenWrt
+gets less. We have not measured a unit with the stock CFE.
+
+## Netgear R6400 v1 and v2
+
+Both identical:
+
+| Area | Range | Size |
+|---|---|---|
+| boot (CFE) | 0x0000000-0x0080000 | 512 KiB |
+| nvram | 0x0080000-0x0200000 | 1.5 MiB |
+| **firmware** | 0x0200000-0x7200000 | **112 MiB** |
+| board_data | 0x7200000-0x7280000 | 512 KiB |
+| POT | 0x7280000-0x7a80000 | 1 MiB + 7 MiB |
+| ML (6 partitions) | 0x7a80000-0x8000000 | 5.5 MiB |
+
+Winbond W29N01HV on the v2. Netgear put its data at the end of the flash, so nothing limits the firmware area and
+the vendor areas stay intact.
+
+## Netgear R7000: 32 MiB
+
+On the R7000 `board_data` sits at 0x2200000, right after a 32 MiB firmware area (0x0200000-0x2200000): 4 MiB kernel
+and a 28 MiB UBI, of which about 12 MiB is left for packages. The ~94 MiB after it is mapped read-only and unused.
+
+What that area holds on our unit (read from a full backup):
+- `board_data` block 0 (0x2200000): the board ID, the serial number, factory fields and the MPFR record with this
+  unit's own radio calibration (`rpcal2g`, `rpcal5gb0`-`rpcal5gb3`; stock firmware and DD-WRT copy them into nvram).
+- Two more small records, at 0x2240000 (8 bytes) and 0x25c0000 (12 bytes).
+- The rest: leftovers from DD-WRT and erased blocks. Our unit has no `POT` or `ML` magic left; DD-WRT erased them.
+
+### Possible solutions
+
+**1. Make the vendor areas writable.** imathanasia's
+[0001-mtd-bcm47xxpart-make-ML-writable.patch](https://github.com/imathanasia/netgear-r7000-modern-openwrt/blob/main/patches/0001-mtd-bcm47xxpart-make-ML-writable.patch)
+(layout described in [firmware-layout.md](https://github.com/imathanasia/netgear-r7000-modern-openwrt/blob/main/docs/firmware-layout.md),
+proposed as openwrt/openwrt#26759, closed by the author) drops the read-only flag for `board_data`, `POT` and `ML`.
+The first image write then erases their magics, after which `bcm47xxpart` sees one firmware area and the UBI grows
+to 122 MiB. It works and boots, but it erases:
+- `board_data`: the board ID, the serial number and the unit's own radio calibration. OpenWrt does not use the
+  calibration today (b43-next ignores `rpcal*`), but after an nvram reset the values are gone for good, and a later
+  per-unit power calibration in b43-next would have nothing to read. Back on stock firmware the unit would likely
+  miss its serial and region, and a stock upgrade may refuse the board (untested).
+- `POT` (power-on time) and `ML` (the stock web interface's language tables): harmless.
+
+Anyone using it: back up the whole flash first, `board_data` at the least.
+
+**2. Keep the vendor data, free the rest as a separate partition.** `bcm47xxpart` keeps the first 4 MiB of
+`board_data` (0x2200000-0x2600000, which holds all three records on our unit) read-only and maps 0x2600000-0x8000000
+as a new writable partition: 90 MiB raw, about 85 MiB usable in UBI. It is not next to the 28 MiB UBI, so it becomes
+a second UBI device: mounted as `/mnt/data`, or as an extroot overlay. Nothing is lost, and the stock firmware can be
+flashed back as before. The overlay itself stays at ~12 MiB unless extroot is used.
+
+**3. As 2, but with the overlay on the large area.** OpenWrt's first-boot set-up creates `rootfs_data` on the freed
+partition instead of on the 28 MiB UBI, and sysupgrade keeps it there. That gives a large overlay, loses nothing and
+keeps the way back to stock. It needs changes to the image and to the sysupgrade path, and whether OpenWrt would
+take that upstream is open.
+
+Our preference is 3; 2 is the smaller first step. Neither is started yet.
+
+## No size check at build time
+
+The bcm53xx image Makefile sets no `IMAGE_SIZE` for any of these devices. An image too large for the R7000's 32 MiB
+is therefore only caught when it is flashed: sysupgrade writes the kernel and then the UBI part. Whether it refuses
+before erasing or stops part-way, leaving the router without a working firmware, we have not tested; the CFE and
+`board_data` are not touched either way, so TFTP recovery stays possible. A build-time limit for the R7000 would
+catch it before that.

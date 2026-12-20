@@ -6,7 +6,15 @@ is b43 with its own copies of bcma and ssb, in one module that loads next to the
 (HT-PHY, the 2.4 GHz radio of the R6400) and the BCM4360 (AC-PHY, both radios of the EA6900 and the R7000, and the 5 GHz
 radio of the R6400).
 
-Test version, 2026-12-19: `2-B43-1` is the current #26717 (547d29125b) with b43-next pinned at main 3e9ce8f8d6
+Test version, 2026-12-20: `2-B43-1` is the current #26717 (547d29125b) with b43-next pinned at main 0d5689feb3
+(2026-12-20). Since the previous version that adds: on the AC-PHY, one controller restart after an out-of-order TX
+status, which revives a TX ring that would otherwise stay stuck
+([#137](https://github.com/aleferri/b43-next/pull/137)); and on the N-PHY, A-MPDU members at least 4 µs apart and
+HT at 40 MHz with the long guard interval ([#134](https://github.com/aleferri/b43-next/pull/134),
+[#146](https://github.com/aleferri/b43-next/pull/146)). `2-B43-6`'s package patch is refreshed (line numbers only).
+The kit applies to OpenWrt main f2d12c92e6 (2026-12-19, Linux 6.18.68).
+
+Earlier, 2026-12-19: `2-B43-1` was the current #26717 (547d29125b) with b43-next pinned at main 3e9ce8f8d6
 (2026-12-18), which has the fix for an AC TX status that carries the previous frame's cookie
 ([#135](https://github.com/aleferri/b43-next/pull/135)) and the HT-PHY fixes of
 [#95](https://github.com/aleferri/b43-next/pull/95). #26717 now has the device lines itself: kmod-b43-next on the
@@ -78,7 +86,7 @@ R6400 patch series in [b43-80211n](https://github.com/egc112/Broadcom/tree/37075
 
 | File | What |
 |---|---|
-| `patches/2-B43-1-b43-next-openwrt-26717.patch` | [openwrt/openwrt#26717](https://github.com/openwrt/openwrt/pull/26717) at 547d29125b: the `kmod-b43-next` package, with b43-next pinned by the kit at main 3e9ce8f8d6 of 2026-12-18 (#26717 itself pins 9cb45bdf93), its device lines (see [Which firmware each radio needs](#which-firmware-each-radio-needs)), and its firmware 784.2 in one package per PHY type (`b43-firmware-784-ac`, `-ht`, `-n`, `-lp`, `-g`, `-lcn`); kmod-b43 keeps `b43-firmware` (5.100.138). Its kernel patches: `806` (the BCM4352/BCM4360 family in bcma and ssb), `807` (only FORCEHT cleared for the dynamic clock mode) and `808` (the 2.4 GHz RX gain errors `rxgainerr2ga0..2` read as signed values, as Broadcom's driver does, instead of failing on `-1` or `0x420d` at boot). With [openwrt/openwrt#26255](https://github.com/openwrt/openwrt/pull/26255) at c6749e76c9, which #26717 depends on: it passes `CONFLICTS` to apk, so apk does not install kmod-b43 next to kmod-b43-next |
+| `patches/2-B43-1-b43-next-openwrt-26717.patch` | [openwrt/openwrt#26717](https://github.com/openwrt/openwrt/pull/26717) at 547d29125b: the `kmod-b43-next` package, with b43-next pinned by the kit at main 0d5689feb3 of 2026-12-20 (#26717 itself pins 9cb45bdf93), its device lines (see [Which firmware each radio needs](#which-firmware-each-radio-needs)), and its firmware 784.2 in one package per PHY type (`b43-firmware-784-ac`, `-ht`, `-n`, `-lp`, `-g`, `-lcn`); kmod-b43 keeps `b43-firmware` (5.100.138). Its kernel patches: `806` (the BCM4352/BCM4360 family in bcma and ssb), `807` (only FORCEHT cleared for the dynamic clock mode) and `808` (the 2.4 GHz RX gain errors `rxgainerr2ga0..2` read as signed values, as Broadcom's driver does, instead of failing on `-1` or `0x420d` at boot). With [openwrt/openwrt#26255](https://github.com/openwrt/openwrt/pull/26255) at c6749e76c9, which #26717 depends on: it passes `CONFLICTS` to apk, so apk does not install kmod-b43 next to kmod-b43-next |
 | `patches/2-B43-4-R7000-LEDs.patch` | the R7000 LEDs: the Internet LED (GPIO 9 white, GPIO 8 amber) with the switch LED programming that lights it, as for the R6400 (kernel patch `386-ARM-dts-BCM5301X-R7000-add-the-Internet-LED.patch`), and `01_leds` triggers for the Internet, 2.4 GHz, 5 GHz and USB LEDs, which had none |
 | `patches/2-B43-5-vht-2.4ghz-openwrt-27148.patch` | [openwrt/openwrt#27148](https://github.com/openwrt/openwrt/pull/27148) at 0db2e3a601, unchanged except for its LuCI part: VHT (256-QAM) on 2.4 GHz in mac80211 for drivers that opt in, in hostapd's configuration (`htmode` `VHT20`/`VHT40` on a 2.4 GHz radio), in iwinfo, and the opt-in for ath10k, ath10k-ct, ath11k, ath12k and mt76 (MT7615, MT7915/MT7986, MT7921, MT7925, MT7996) |
 | `patches/2-B43-6-b43-next-vendor-qam256.patch` | b43-next opts in to #27148 when it is loaded with `vht2g=1` (package patch `100-vht2g-vendor-qam256.patch`); needs `2-B43-5` |
@@ -169,7 +177,8 @@ Clients: an OpenWrt router with an MT7915/MT7986 (e.g. the GL.iNet MT6000), MT79
 - **#26717's own b43-next.** From 2026-12-05 to 2026-12-12 the kit pinned a newer b43-next main than #26717 did.
   On 2026-12-14 #26717 pinned one as new as the kit's own pin was (2a16d656e2, 2026-12-13), and the kit took it
   unchanged. Since 2026-12-16 the kit pins main 8ad7231cf3 again, for the TX stall fix (#124), with its own
-  `PKG_MIRROR_HASH`; since 2026-12-19 main 3e9ce8f8d6, for the stale-cookie fix (#135).
+  `PKG_MIRROR_HASH`; since 2026-12-19 main 3e9ce8f8d6, for the stale-cookie fix (#135); since 2026-12-20 main
+  0d5689feb3, for the AC restart after an out-of-order TX status (#137).
 - **No device patch of its own since 2026-12-19.** #26717 has the device lines for all its boards, the R7000
   included, so the kit no longer carries them. The kit's earlier wpad change (the wpad a target default package)
   went with them: OpenWrt's own per-device packages field does the same for whoever wants another wpad.
@@ -184,6 +193,14 @@ Clients: an OpenWrt router with an MT7915/MT7986 (e.g. the GL.iNet MT6000), MT79
   kit, which builds all devices.
 
 ## Tested
+
+2026-12-20, #26717 547d29125b with b43-next main 0d5689feb3 on OpenWrt main f2d12c92e6 (Linux 6.18.68): the kit
+applies with the other kits from one flat folder in name order, without fuzz or offsets; `2-B43-6`'s package patch
+applies to b43-next 0d5689feb3 without an offset, and `make download` checks the kit's `PKG_MIRROR_HASH`. Built on
+OpenWrt main 2d24f29baa (Linux 6.18.68) and flashed on the R7000 (settings kept): `kmod-b43-next` 0d5689fe, both
+radios up (5 GHz channel 36 at 80 MHz, 2.4 GHz channel 11 at 40 MHz with `vht2g`), both carrying traffic at the
+same time from one client per radio (about 245-325 Mbit/s down and 275 up on 5 GHz, 185 down and 270 up on
+2.4 GHz), with no stalls and only the known `RX descriptor underrun` lines in the kernel log.
 
 2026-12-19, #26717 547d29125b with b43-next main 3e9ce8f8d6 on OpenWrt main f2d12c92e6 (Linux 6.18.68): the kit
 applies with `apply.sh` and, together with the other kits, from one flat folder in name order, without fuzz; all
@@ -446,7 +463,8 @@ promiscuous mode` / `entered allmulticast mode`.
   few times a day on the BCM4360; the driver recognised a known firmware quirk and handled it.
 
 **Worth a report** (with the `logread` output around it): `Out of order TX status report on DMA ring …`, a
-`Controller RESET` or `Controller restarted` line, `PSM watchdog`, a `WARNING:` or `BUG:` with a call trace, or Wi-Fi
+`Controller RESET` or `Controller restarted` line (from 2026-12-20 on the AC-PHY an out-of-order status is followed
+by one restart that brings the TX ring back in about half a second; still rare, so still worth a report), `PSM watchdog`, a `WARNING:` or `BUG:` with a call trace, or Wi-Fi
 that stops passing traffic.
 
 ## Known issues

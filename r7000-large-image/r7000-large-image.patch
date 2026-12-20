@@ -1,0 +1,227 @@
+R7000 large-image layout (variant B) for OpenWrt main: apply in the OpenWrt tree with `patch -p1`.
+NOT yet flashed on hardware: see flash-layout.md before use.
+
+diff -urN a/target/linux/bcm53xx/base-files/etc/uci-defaults/09_fix_crc b/target/linux/bcm53xx/base-files/etc/uci-defaults/09_fix_crc
+--- a/target/linux/bcm53xx/base-files/etc/uci-defaults/09_fix_crc	2026-12-19 12:24:45.000000000 +0100
++++ b/target/linux/bcm53xx/base-files/etc/uci-defaults/09_fix_crc	2026-12-20 11:20:27.867339542 +0100
+@@ -2,6 +2,11 @@
+ 
+ board=$(board_name)
+ 
++# R7000 large-image layout (variant B): the TRX holds the kernel only and otrx wrote its length and CRC;
++# "linux" then spans the whole 32 MiB firmware, so fixtrx would make CFE check 32 MiB.
++# Only for the kernel-only TRX (no "ubi" in firmware); a whole TRX still needs the fix.
++[ "$board" = "netgear,r7000" ] && [ -n "$(find_mtd_index data)" ] && [ -z "$(find_mtd_index ubi)" ] && exit 0
++
+ kernel_size=$(sed -n 's/mtd[0-9]*: \([0-9a-f]*\).*"\(kernel\|linux\)".*/\1/p' /proc/mtd)
+ 
+ fixtrx() {
+diff -urN a/target/linux/bcm53xx/base-files/lib/upgrade/platform.sh b/target/linux/bcm53xx/base-files/lib/upgrade/platform.sh
+--- a/target/linux/bcm53xx/base-files/lib/upgrade/platform.sh	2026-12-19 12:24:45.000000000 +0100
++++ b/target/linux/bcm53xx/base-files/lib/upgrade/platform.sh	2026-12-20 11:20:27.868816469 +0100
+@@ -406,6 +406,76 @@
+ 	esac
+ }
+ 
++# R7000 large-image layout (variant B): true if the image's UBI starts with the marker volume (vol_id 0 named
++# r7000_layout_b). Reads the UBI volume table with dd: busybox grep stops at NUL bytes.
++platform_r7000_has_marker() {
++	local t=${BCM53XX_FW_INT_IMG_TRX_OFFSET:-0}
++	local h
++	h=$(dd if="$1" skip=$((t + 20)) bs=1 count=4 2>/dev/null | hexdump -v -e '1/4 "%08x"')
++	[ ${#h} -eq 8 ] || return 1
++	local u=$((t + 0x$h))
++	[ "$(get_magic_long_at "$1" $u)" = "55424923" ] || return 1
++	h=$(get_magic_long_at "$1" $((u + 20)))
++	[ ${#h} -eq 8 ] || return 1
++	local d=$((0x$h))
++	[ "$(dd if="$1" bs=1 skip=$((u + d + 16)) count=14 2>/dev/null)" = "r7000_layout_b" ]
++}
++
++# R7000 large-image layout (variant B): the kernel alone in the TRX at 0x200000, the whole
++# UBI (rootfs + rootfs_data) in the "data" partition at 0x2600000 (device tree, fixed partitions).
++platform_do_upgrade_nand_trx_data() {
++	local dir="/tmp/sysupgrade-bcm53xx"
++	local trx="$1"
++	local offset="$2"
++
++	rm -fR $dir
++	mkdir -p $dir
++	otrx extract "$trx" \
++		${offset:+-o $offset} \
++		-1 $dir/kernel \
++		-2 $dir/root || {
++		echo "Failed to extract TRX partitions."
++		return
++	}
++	# Free /tmp (RAM) for large images: the extracted parts are all we need from here.
++	rm -f "$trx"
++	[ "$(identify "$dir/root" "cat")" != "ubi" ] && {
++		echo "Provided firmware doesn't use UBI for rootfs."
++		return
++	}
++	# The kernel must stay below 0x400000: until the end of this upgrade the old in-firmware
++	# UBI (step 1 of the migration) may still be attached there.
++	local kernel_length=$(wc -c < $dir/kernel)
++	[ $((kernel_length + 28)) -gt $((0x400000)) ] && {
++		echo "New kernel too large (max 4 MiB)."
++		return
++	}
++	rm -f /tmp/kernel.trx
++	otrx create /tmp/kernel.trx -f $dir/kernel && otrx check /tmp/kernel.trx || {
++		echo "Failed to create TRX with the kernel only."
++		return
++	}
++	local ubi_length=0
++	while [ "$(dd if=$dir/root skip=$ubi_length bs=1 count=4 2>/dev/null)" = "UBI#" ]; do
++		ubi_length=$(($ubi_length + 131072))
++	done
++	truncate -s $ubi_length $dir/root || return
++	# UBI must fit "data" minus the bad block reserve (20 PEBs per 1024, of the whole 128 MiB).
++	local data_length=$(grep "\"data\"" /proc/mtd | sed "s/mtd[0-9]*:[ \t]*\([^ \t]*\).*/\1/")
++	[ -z "$data_length" ] || [ $ubi_length -gt $((0x$data_length - 20 * 131072)) ] && {
++		echo "New UBI image doesn't fit \"data\"."
++		return
++	}
++
++	# Order matters: the UBI first, the kernel last. Until the kernel-only TRX is written the
++	# old TRX still names the small "ubi", which the kernel attaches before "data", so an
++	# interrupted UBI write leaves the previous system bootable.
++	CI_UBIPART=data
++	nand_do_flash_file "$dir/root" || nand_do_upgrade_failed
++	mtd write /tmp/kernel.trx firmware || nand_do_upgrade_failed
++	nand_do_upgrade_success
++}
++
+ platform_do_upgrade() {
+ 	case "$(board_name)" in
+ 	meraki,mr26 | \
+@@ -420,6 +490,48 @@
+ 		REQUIRE_IMAGE_METADATA=1
+ 		nand_do_upgrade "$1"
+ 		;;
++	netgear,r7000)
++		if [ -n "$(find_mtd_index data)" ] && [ "$(platform_flash_type)" = "nand" ]; then
++			platform_identify "$1"
++			if ! platform_r7000_has_marker "$1"; then
++				# An image without the variant B marker volume has a kernel that does not
++				# know "data": write it whole into firmware, as CFE would. Its kernel uses the
++				# old partition scan and its UBI end mark erases the rest of the old ubi area.
++				# Settings are not kept (no place for them in that layout yet).
++				echo "No variant B marker: writing the image whole to firmware (old layout, settings not kept)"
++				UPGRADE_BACKUP=
++				# Running from the small in-firmware UBI (step 1 state): detach it before
++				# its blocks are overwritten. A no-op when there is no "ubi".
++				nand_detach_ubi ubi 2>/dev/null
++				local t=0 cmd=
++				if [ "$BCM53XX_FW_FORMAT" != "trx" ]; then
++					[ "$BCM53XX_FW_INT_IMG_FORMAT" = "trx" ] || {
++						echo "Unsupported image format $BCM53XX_FW_FORMAT"
++						exit 1
++					}
++					t=$BCM53XX_FW_INT_IMG_TRX_OFFSET
++					cmd=$BCM53XX_FW_INT_IMG_EXTRACT_CMD
++				fi
++				# The TRX must fit "firmware" (32 MiB here): mtd write from stdin does not check first.
++				local len=$(get_le_long_at "$1" $((t + 4)))
++				local fw=$(grep "\"firmware\"" /proc/mtd | sed "s/mtd[0-9]*:[ \t]*\([^ \t]*\).*/\1/")
++				[ -n "$fw" ] && [ "$len" -gt 0 ] && [ "$len" -le $((0x$fw)) ] || {
++					echo "Image does not fit \"firmware\""
++					exit 1
++				}
++				default_do_upgrade "$1" "$cmd"
++				return
++			fi
++			case "$BCM53XX_FW_FORMAT" in
++			"trx") platform_do_upgrade_nand_trx_data "$1" ;;
++			*) [ "$BCM53XX_FW_INT_IMG_FORMAT" = "trx" ] && \
++				platform_do_upgrade_nand_trx_data "$1" "$BCM53XX_FW_INT_IMG_TRX_OFFSET" ;;
++			esac
++			echo "R7000 data-partition upgrade failed"
++			exit 1
++		fi
++		platform_other_do_upgrade "$1"
++		;;
+ 	*)
+ 		platform_other_do_upgrade "$1"
+ 		;;
+diff -urN a/target/linux/bcm53xx/image/Makefile b/target/linux/bcm53xx/image/Makefile
+--- a/target/linux/bcm53xx/image/Makefile	2026-12-19 12:24:45.000000000 +0100
++++ b/target/linux/bcm53xx/image/Makefile	2026-12-20 11:20:27.865814834 +0100
+@@ -549,6 +549,8 @@
+   DEVICE_PACKAGES := $(USB3_PACKAGES)
+   $(Device/netgear)
+   NETGEAR_BOARD_ID := U12H270T00_NETGEAR
++  # Large-image layout (variant B): marker volume; the variant B sysupgrade only takes images that carry it
++  UBINIZE_PARTS := r7000_layout_b=$(TOPDIR)/target/linux/bcm53xx/image/r7000_layout_b
+ endef
+ TARGET_DEVICES += netgear_r7000
+ 
+diff -urN a/target/linux/bcm53xx/image/r7000_layout_b b/target/linux/bcm53xx/image/r7000_layout_b
+--- a/target/linux/bcm53xx/image/r7000_layout_b	1970-01-01 01:00:00.000000000 +0100
++++ b/target/linux/bcm53xx/image/r7000_layout_b	2026-12-20 11:20:21.800982939 +0100
+@@ -0,0 +1 @@
++R7000 variant B layout: kernel alone in the TRX, UBI in "data" at 0x2600000.
+diff -urN a/target/linux/bcm53xx/patches-6.18/950-ARM-dts-BCM5301X-R7000-large-image-layout.patch b/target/linux/bcm53xx/patches-6.18/950-ARM-dts-BCM5301X-R7000-large-image-layout.patch
+--- a/target/linux/bcm53xx/patches-6.18/950-ARM-dts-BCM5301X-R7000-large-image-layout.patch	1970-01-01 01:00:00.000000000 +0100
++++ b/target/linux/bcm53xx/patches-6.18/950-ARM-dts-BCM5301X-R7000-large-image-layout.patch	2026-12-20 11:20:27.872509646 +0100
+@@ -0,0 +1,59 @@
++From: Erik Conijn <egc112@msn.com>
++Subject: ARM: dts: BCM5301X: R7000: fixed partitions, UBI on the freed area (variant B)
++
++Keep board_data (board ID, serial, radio calibration) read-only and use the
++rest of the NAND for UBI, so the whole root filesystem and overlay can use
++about 85 MiB instead of 28 MiB. Needs the matching sysupgrade changes.
++
++Assisted-by: Claude:claude-opus-5-5
++Signed-off-by: Erik Conijn <egc112@msn.com>
++---
++--- a/arch/arm/boot/dts/broadcom/bcm4709-netgear-r7000.dts
+++++ b/arch/arm/boot/dts/broadcom/bcm4709-netgear-r7000.dts
++@@ -184,3 +184,46 @@
++ 		};
++ 	};
++ };
+++
+++/*
+++ * Large-image layout (variant B): fixed partitions instead of bcm47xxpart. The kernel stays alone
+++ * in the TRX at 0x200000 (CFE boots it from there); the first 4 MiB of board_data (board ID,
+++ * serial, radio calibration) stay read-only; the rest of the flash is one UBI device for rootfs
+++ * and rootfs_data. It is called "data" so that it never clashes with the "ubi" the TRX parser
+++ * names inside an old-style TRX: the kernel attaches "ubi" first and "data" when there is none.
+++ */
+++&nandcs {
+++	partitions {
+++		compatible = "fixed-partitions";
+++		#address-cells = <1>;
+++		#size-cells = <1>;
+++
+++		partition@0 {
+++			label = "boot";
+++			reg = <0x00000000 0x00080000>;
+++			read-only;
+++		};
+++
+++		partition@80000 {
+++			label = "nvram";
+++			reg = <0x00080000 0x00180000>;
+++		};
+++
+++		partition@200000 {
+++			label = "firmware";
+++			reg = <0x00200000 0x02000000>;
+++			compatible = "brcm,trx";
+++		};
+++
+++		partition@2200000 {
+++			label = "board_data";
+++			reg = <0x02200000 0x00400000>;
+++			read-only;
+++		};
+++
+++		partition@2600000 {
+++			label = "data";
+++			reg = <0x02600000 0x05a00000>;
+++		};
+++	};
+++};

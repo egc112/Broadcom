@@ -11,6 +11,7 @@ with the kernel's `bcm47xxpart` partition parser (the device trees have no fixed
 | Netgear R6400 v1 | 112 MiB | 108 MiB | 78.2 MiB |
 | Netgear R6400 v2 | 112 MiB | 108 MiB | 78.7 MiB |
 | Netgear R7000 | **32 MiB** | 28 MiB | ~12 MiB |
+| Netgear R7000, [large-image layout](#r7000-large-image-layout-variant-b) (not yet flashed) | 32 MiB (kernel) + 90 MiB | ~85 MiB | (to measure) |
 
 The firmware area holds the kernel (4 MiB) and the UBI device, whose `rootfs_data` volume is the overlay. Measured
 with:
@@ -121,12 +122,109 @@ as a new writable partition: 90 MiB raw, about 85 MiB usable in UBI. It is not n
 a second UBI device: mounted as `/mnt/data`, or as an extroot overlay. Nothing is lost, and the stock firmware can be
 flashed back as before. The overlay itself stays at ~12 MiB unless extroot is used.
 
-**3. As 2, but with the overlay on the large area.** OpenWrt's first-boot set-up creates `rootfs_data` on the freed
-partition instead of on the 28 MiB UBI, and sysupgrade keeps it there. That gives a large overlay, loses nothing and
-keeps the way back to stock. It needs changes to the image and to the sysupgrade path, and whether OpenWrt would
-take that upstream is open.
+**3. As 2, but OpenWrt itself on the large area.** Two ways to do it:
+- *3A, only the overlay there.* The root filesystem stays in the 28 MiB UBI, and `rootfs_data` moves to the freed
+  partition. That gives a large overlay, but an image you build yourself still has to fit in 32 MiB, so extra
+  packages are installed after flashing, not built in.
+- *3B, the whole UBI there.* The TRX at 0x200000 holds only the kernel, which is what the CFE boots. The root
+  filesystem and the overlay both live in the freed partition. An image you build yourself can then be up to about
+  85 MiB, with all its packages built in.
 
-Our preference is 3; 2 is the smaller first step. Neither is started yet.
+**Our choice is 3B.** Option 1 gives the most room, but it erases `board_data`. That area holds the board ID, the
+serial number and this unit's radio calibration, and once it's gone it can't be restored. Option 2 and 3A leave the
+image limited to 32 MiB. 3B keeps `board_data`, the CFE and nvram untouched. It also keeps the way back to the
+standard layout and to stock (see below), and still frees almost all of the flash for the image itself. It is
+described, with its patch, under [R7000 large-image layout (variant B)](#r7000-large-image-layout-variant-b).
+
+## R7000 large-image layout (variant B)
+
+> **Status, 2026-12-20: built and reviewed three times, NOT yet flashed on hardware.** A mistake in the upgrade path
+> can leave the router unbootable, so until this section says it is tested: make a full flash backup first, and
+> keep CFE TFTP recovery ready (a Netgear stock `.chk` or a standard OpenWrt R7000 `.chk` always works there).
+
+### Layout
+
+The device tree gets fixed partitions instead of `bcm47xxpart`:
+
+| Partition | Range | Size | |
+|---|---|---|---|
+| `boot` | 0x0000000-0x0080000 | 512 KiB | CFE, read-only, never written |
+| `nvram` | 0x0080000-0x0200000 | 1.5 MiB | as today |
+| `firmware` | 0x0200000-0x2200000 | 32 MiB | the TRX the CFE boots; with variant B the kernel alone (`linux`) |
+| `board_data` | 0x2200000-0x2600000 | 4 MiB | read-only: board ID, serial, radio calibration |
+| `data` | 0x2600000-0x8000000 | 90 MiB | the whole UBI: `rootfs` and `rootfs_data`, about 85 MiB usable |
+
+The 4 MiB `board_data` window holds all records found on our unit (see above). Stock firmware's `POT` and `ML`
+areas fall inside `data` and are overwritten. Both are harmless: the power-on time and the stock web interface's
+language tables.
+
+### How it works
+
+- **The image.** A normal OpenWrt R7000 `.chk` (kernel TRX plus UBI) with one extra UBI volume: `r7000_layout_b`, a
+  one-line marker. sysupgrade only takes the variant B path for an image that carries it.
+- **sysupgrade on a variant B system.**
+  - *Image with the marker:* the UBI goes to `data`, with the settings restored as usual. Then a TRX that holds only
+    the kernel is written to `firmware`. The UBI is written first, so a failure there leaves the old kernel and the
+    old TRX in place.
+  - *Image without the marker:* written whole into `firmware`, exactly as the CFE or a standard system would. That
+    is the way back. Settings are not kept on this path, because the old kernel looks for them elsewhere.
+  - *Checked before anything is written:* the image format, the kernel size (at most 4 MiB), the UBI size against
+    `data` (with room for bad blocks), and, on the way back, the TRX size against `firmware`.
+- **`09_fix_crc`** (which sets the TRX length so the CFE checks only the kernel) is skipped only when `firmware` holds
+  the kernel-only TRX. With a whole TRX it runs as before.
+
+### Procedure
+
+| Step | Image | Size limit | Settings |
+|---|---|---|---|
+| 1. Standard -> variant B, first upgrade | a variant B image | UBI <= 28 MiB (file <= 32 MiB) | kept |
+| 2. Second upgrade | a variant B image | UBI up to ~85 MiB | kept |
+| Variant B -> standard | a standard image (no marker), plain `sysupgrade` | UBI <= 28 MiB | **not** kept: `sysupgrade -b` first |
+
+Why two upgrades: the first one is done by the old system's scripts, which only know the 32 MiB layout. They write
+the variant B image the standard way. After the reboot, the new device tree shows `firmware` (with `linux` and a small
+`ubi`), `board_data` and `data`. The system still runs from the small `ubi`. The second upgrade is done by the new
+scripts, which see `data` and the marker and move OpenWrt to the large area.
+
+Checks:
+- Before step 1: a full flash backup, at the least of `boot`, `nvram`, `firmware` and `board_data`:
+  `cat /dev/mtdN > /tmp/...`, then copied off the router.
+- After step 1: `cat /proc/mtd` lists `boot`, `nvram`, `firmware`, `linux`, `ubi`, `board_data` (4 MiB) and `data`.
+- Before step 2: the image must carry the marker. `platform_r7000_has_marker` from the new `platform.sh` can be run
+  on it by hand. Have TFTP recovery ready.
+- After step 2: `ubinfo -a` shows the UBI on `data`, `df -h /overlay` shows the large overlay, and
+  `logread | grep -i ubi` has no errors.
+
+### Ways back
+
+Variant B never writes the CFE, nvram or the 4 MiB `board_data`, so the standard layout and stock can always come
+back:
+1. **A plain `sysupgrade` of a standard image** (no marker), as in the table. Settings are not kept. The UBI end mark
+   in the image makes the old kernel erase the rest of the old `ubi` area at first boot.
+2. **`mtd write` of a backup of `firmware`**, for exactly the state before step 1, settings included. Only from a
+   system that runs from `data` (after step 2) or from failsafe, never while running from the small `ubi`. And only
+   if `/sys/class/mtd/mtdN/bad_blocks` of `firmware` is 0, because `mtd write` skips bad blocks and would shift the
+   dump.
+3. **CFE TFTP recovery**, also when nothing boots: a standard OpenWrt R7000 `.chk` or Netgear stock firmware. The CFE
+   writes only the 32 MiB firmware area.
+
+After any of these, the variant B UBI stays in the area that the standard layout maps as read-only `board_data`. It
+is ignored there, like the DD-WRT leftovers on our unit.
+
+### The patch
+
+[`r7000-large-image/r7000-large-image.patch`](r7000-large-image/r7000-large-image.patch), one patch for the OpenWrt
+tree (`patch -p1` in the tree's top directory). It applies to OpenWrt main f2d12c92e6 and 03e16606c9 without fuzz.
+On top of the [b43-next build kit](b43-next-build-kit/) the image Makefile hunk applies with fuzz 1, which is fine.
+It adds or changes:
+- `target/linux/bcm53xx/patches-6.18/950-ARM-dts-BCM5301X-R7000-large-image-layout.patch`: the fixed partitions above.
+- `target/linux/bcm53xx/base-files/lib/upgrade/platform.sh`: the `netgear,r7000` sysupgrade path, the marker check
+  and the size checks.
+- `target/linux/bcm53xx/base-files/etc/uci-defaults/09_fix_crc`: the skip for the kernel-only TRX.
+- `target/linux/bcm53xx/image/Makefile` and `target/linux/bcm53xx/image/r7000_layout_b`: the marker volume.
+
+It changes nothing for other boards. A standard R7000 image built without it still installs on a variant B system,
+by way back 1.
 
 ## No size check at build time
 
@@ -134,4 +232,5 @@ The bcm53xx image Makefile sets no `IMAGE_SIZE` for any of these devices. An ima
 is therefore only caught when it is flashed: sysupgrade writes the kernel and then the UBI part. Whether it refuses
 before erasing or stops part-way, leaving the router without a working firmware, we have not tested; the CFE and
 `board_data` are not touched either way, so TFTP recovery stays possible. A build-time limit for the R7000 would
-catch it before that.
+catch it before that. With the large-image layout the check matters less, but the first upgrade to it and the way
+back still go through the 32 MiB area.

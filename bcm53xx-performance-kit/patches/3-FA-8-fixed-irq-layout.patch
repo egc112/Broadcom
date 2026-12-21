@@ -1,0 +1,97 @@
+diff --git a/target/linux/bcm53xx/base-files/etc/init.d/irq-layout b/target/linux/bcm53xx/base-files/etc/init.d/irq-layout
+new file mode 100755
+index 0000000..aa46b02
+--- /dev/null
++++ b/target/linux/bcm53xx/base-files/etc/init.d/irq-layout
+@@ -0,0 +1,91 @@
++#!/bin/sh /etc/rc.common
++# bcm53xx performance kit: a fixed layout for the Ethernet and Wi-Fi
++# interrupts on the dual-core Northstar boards. eth2 (the switch's CPU port 8)
++# and the 2.4 GHz radios on CPU1, the 5 GHz radios on CPU0, and these
++# interrupts kept out of irqbalance. irqbalance leaves eth2 on CPU0, and after
++# a radio restart it may put the 2.4 GHz radio there with it: with both radios
++# busy the 2.4 GHz radio then falls ten times behind (R6400 v1, 2026-12-21).
++# Each pin is logged: logread -e irq-layout. Off: service irq-layout disable
++
++START=95
++
++log() {
++	logger -t irq-layout "$*"
++}
++
++# The interrupt of a radio: that of the PCI device it sits on
++phy_irq() {
++	local d
++	d=$(readlink -f "/sys/class/ieee80211/$1/device")
++	while [ -n "$d" ] && [ "$d" != "/sys/devices" ]; do
++		case "$(cat "$d/class" 2>/dev/null)" in
++		0x028*)
++			cat "$d/irq"
++			return 0
++			;;
++		esac
++		d=${d%/*}
++	done
++	return 1
++}
++
++# The PCI network controllers: the radios to wait for
++radios_expected() {
++	grep -l '^0x028' /sys/bus/pci/devices/*/class 2>/dev/null | wc -l
++}
++
++layout() {
++	local n=0 eth="" pins="" ban="" p irq mask cur want
++
++	# The radios' drivers load late: wait up to two minutes for every PCI
++	# radio and for eth2's interrupt
++	while [ $n -lt 60 ]; do
++		eth=$(awk '/ eth2$/ { sub(":", "", $1); print $1; exit }' /proc/interrupts)
++		[ -n "$eth" ] && [ "$(ls /sys/class/ieee80211 2>/dev/null | wc -l)" -ge "$(radios_expected)" ] && break
++		sleep 2
++		n=$((n + 1))
++	done
++
++	[ -n "$eth" ] && pins="$eth:2:eth2"
++	for p in $(ls /sys/class/ieee80211 2>/dev/null); do
++		irq=$(phy_irq "$p") || continue
++		[ "$irq" -gt 0 ] 2>/dev/null || continue
++		if iw phy "$p" info | grep -qE '\* 5[0-9]{3}(\.[0-9])? MHz'; then
++			mask=1
++		else
++			mask=2
++		fi
++		pins="$pins $irq:$mask:$p"
++	done
++	[ -n "$pins" ] || { log "nothing to pin"; return; }
++
++	# irqbalance must leave them alone, or it moves them back
++	for p in $pins; do
++		ban="$ban ${p%%:*}"
++	done
++	want=$(echo $ban | tr ' ' '\n' | sort -n | tr '\n' ' ')
++	cur=$(uci -q get irqbalance.irqbalance.banirq | tr ' ' '\n' | sort -n | tr '\n' ' ')
++	if [ -f /etc/config/irqbalance ] && [ "$want" != "$cur" ]; then
++		uci -q delete irqbalance.irqbalance.banirq
++		for irq in $ban; do
++			uci add_list irqbalance.irqbalance.banirq="$irq"
++		done
++		uci commit irqbalance
++		/etc/init.d/irqbalance enabled && /etc/init.d/irqbalance restart
++		log "irqbalance leaves$ban alone"
++	fi
++
++	for p in $pins; do
++		irq=${p%%:*}
++		mask=${p#*:}
++		mask=${mask%%:*}
++		echo "$mask" > "/proc/irq/$irq/smp_affinity" &&
++			log "${p##*:}: irq $irq -> mask $mask"
++	done
++	[ $n -lt 60 ] || log "gave up waiting: eth2 '${eth:-none}', radios $(ls /sys/class/ieee80211 2>/dev/null | wc -l) of $(radios_expected)"
++}
++
++start() {
++	[ "$(grep -c ^processor /proc/cpuinfo)" -ge 2 ] || return 0
++	layout &
++}

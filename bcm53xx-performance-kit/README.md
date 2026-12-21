@@ -3,7 +3,7 @@
 For OpenWrt main on the Broadcom Northstar routers (target bcm53xx: BCM4708, BCM4709, BCM47081, BCM47094). It
 builds in the hardware flow accelerator (FA) as the hardware path of OpenWrt's flow offloading, as in
 [openwrt/openwrt#26789](https://github.com/openwrt/openwrt/pull/26789), on all boards where it can work, with
-irqbalance and RPS for the Wi-Fi interfaces. It holds no Wi-Fi driver: for b43-next on the R6400 and the EA6900,
+irqbalance, a fixed layout for the Ethernet and Wi-Fi interrupts and RPS for the Wi-Fi interfaces. It holds no Wi-Fi driver: for b43-next on the R6400 and the EA6900,
 use the [b43-next kit](../b43-next-build-kit/) as well. The EA6900 is in OpenWrt
 main since 2026-12-03.
 
@@ -73,6 +73,7 @@ If you try the kit on another board, please report what you see, working or not,
 | `patches/3-FA-4-irqbalance-enable.patch` | switches irqbalance on when it is installed (the package installs disabled) |
 | `patches/3-FA-5-wifi-rps-hotplug.patch` | a hotplug script that switches RPS on for the Wi-Fi AP interfaces, see [below](#rps-on-for-the-wi-fi-interfaces) |
 | `patches/3-FA-7-packet-steering-interrupt-cpu.patch` | packet steering with software offloading hands `eth2`'s packets to the CPU that does not take its interrupt, instead of always to CPU1: the second commit of [openwrt/openwrt#26806](https://github.com/openwrt/openwrt/pull/26806), in #26789's form |
+| `patches/3-FA-8-fixed-irq-layout.patch` | `/etc/init.d/irq-layout`: `eth2` and the 2.4 GHz radios on core 1, the 5 GHz radios on core 0, kept out of irqbalance, see [below](#a-fixed-layout-for-the-wi-fi-and-ethernet-interrupts) |
 | `diffconfig` | all bcm53xx devices in one multi-profile build; LuCI, irqbalance |
 | `gro-off.sh` | optional: GRO off on the switch ports, for faster software flow offloading (also PPPoE with the FA on); not built in, see [below](#gro-off-for-software-flow-offloading) |
 | `apply.sh` | applies the patches to an OpenWrt tree and adds the diffconfig to its `.config` |
@@ -160,7 +161,7 @@ interrupt. Check with `cat /sys/class/net/phy*-ap*/queues/rx-0/rps_cpus`: 1 or 2
 Measured on the R6400 v2 (5 GHz VHT80, b43-next, MT6000 client, 2026-11-19): upload 365 to 398 Mbit/s, download
 319 to 349, and no "RX descriptor underrun".
 
-## Optional: a fixed layout for the Wi-Fi and Ethernet interrupts
+## A fixed layout for the Wi-Fi and Ethernet interrupts
 
 Without irqbalance, bcm53xx handles Ethernet and both radios on core 0 and core 1 gets none. On the EA6900 a
 busy 5 GHz radio then left so little time for the 2.4 GHz radio that its receive ring overflowed: for 30 to 90
@@ -171,43 +172,34 @@ irqbalance places the radios on a core each, but it leaves `eth2`, the interface
 switch hangs off with the CPU on port 8, where it is, which on these routers means core 0. It judges load by the
 interrupt count, and `eth2` raises few interrupts even when busy. When the 5 GHz radio is also on core 0, a 5 GHz
 download from a LAN host loses speed: on the EA6900 it dropped from about 360 to about 310 Mbit/s (b43-ac-wip,
-2026-11). Running irqbalance longer does not change this.
+2026-11). Running irqbalance longer does not change this. Nor is its choice fixed: after a radio was restarted on
+the R6400 v1 (2026-12-21), irqbalance put the 2.4 GHz radio on core 0 with `eth2` and the 5 GHz radio alone on
+core 1. With both radios busy the 2.4 GHz radio then fell about ten times behind (downloads of 9 to 15 Mbit/s
+instead of 106 to 122) and left 43 to 48 % of a client's frames unacknowledged, against 1.1 % in the fixed
+layout.
 
-A fixed layout avoids it. Tell irqbalance to leave the three interrupts alone (the numbers are from
-`/proc/interrupts`; check yours):
+`3-FA-8` sets a fixed layout at boot, with `/etc/init.d/irq-layout`: `eth2` and the 2.4 GHz radios on core 1, the
+5 GHz radios on core 0. It finds `eth2` by name and each radio through the PCI device it sits on, and takes the
+band from `iw phy`, so it does not depend on interrupt numbers or on which PCIe slot holds which band. It keeps
+trying for up to two minutes in the background, because the radios' interrupts only appear once their driver has
+loaded. It adds the interrupts to irqbalance's `banirq` list (and restarts irqbalance when that list changes),
+so that irqbalance leaves them alone, also after a radio or the driver is restarted; irqbalance still places all
+other interrupts. Each step is logged:
 
-```sh
-uci add_list irqbalance.irqbalance.banirq='36'   # eth2
-uci add_list irqbalance.irqbalance.banirq='44'   # b43, 2.4 GHz
-uci add_list irqbalance.irqbalance.banirq='45'   # b43, 5 GHz
-uci commit irqbalance
-service irqbalance restart
+```
+$ logread -e irq-layout
+irq-layout: irqbalance leaves 36 44 45 alone
+irq-layout: eth2: irq 36 -> mask 2
+irq-layout: phy0: irq 44 -> mask 2
+irq-layout: phy1: irq 45 -> mask 1
 ```
 
-and pin them in `/etc/rc.local`, before `exit 0`. This finds them by name and hardware line, so it does not
-depend on the interrupt numbers (the lines are those of the EA6900 and the R6400 v1 and v2; check yours in
-`/proc/interrupts`). It keeps trying for up to two minutes in the background, because a radio's interrupt may only
-appear after `rc.local` has run: on the EA6900 the 5 GHz one came 2 seconds later, and a single try would have left
-it wherever irqbalance put it. Each pin is logged (`logread | grep irqpin`):
+To give the interrupts back to irqbalance:
 
 ```sh
-# eth2 and the 2.4 GHz radio on core 1, the 5 GHz radio on core 0
-pin() {
-	i=$(awk -v p="$1" '$0 ~ p { sub(":", "", $1); print $1; exit }' /proc/interrupts)
-	[ -n "$i" ] || return 1
-	echo "$2" > /proc/irq/$i/smp_affinity && logger -t irqpin "$3: irq $i -> mask $2"
-}
-(
-	n=0; e=1; g=1; a=1
-	while [ $n -lt 60 ] && [ $((e + g + a)) -gt 0 ]; do
-		[ $e = 1 ] && pin " eth2$" 2 "eth2" && e=0
-		[ $g = 1 ] && pin "GIC-0 163 Level" 2 "b43 2.4 GHz" && g=0
-		[ $a = 1 ] && pin "GIC-0 169 Level" 1 "b43 5 GHz" && a=0
-		[ $((e + g + a)) -gt 0 ] && sleep 2
-		n=$((n + 1))
-	done
-	[ $((e + g + a)) -gt 0 ] && logger -t irqpin "not all pinned (eth2 $e, 2.4 GHz $g, 5 GHz $a)"
-) &
+service irq-layout disable
+uci delete irqbalance.irqbalance.banirq && uci commit irqbalance
+service irqbalance restart
 ```
 
 With this layout the EA6900's 5 GHz download was back at about 360 Mbit/s. On the R6400 v1 (2026-12-19, b43-next, a
@@ -463,7 +455,8 @@ when the WAN is moved to the other CPU port by hand, and without it b53 refuses 
 Where the WAN address lives in nvram differs per board, so it is only set for boards we could check.
 
 **RPS for Wi-Fi and irqbalance (3-FA-4, 3-FA-5).** irqbalance installs disabled; `3-FA-4` switches it on, so the
-radio and Ethernet interrupts are spread over both CPUs. The Wi-Fi RPS hotplug script stays until
+radio and Ethernet interrupts are spread over both CPUs; `3-FA-8` then pins `eth2` and the radios and keeps them
+out of irqbalance, which places the rest. The Wi-Fi RPS hotplug script stays until
 openwrt/openwrt#26806 and openwrt/openwrt#26655 are merged; then it can go.
 
 **The diffconfig.** All devices (`CONFIG_TARGET_ALL_PROFILES`), with a per-device root filesystem, so each image

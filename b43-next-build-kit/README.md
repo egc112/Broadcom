@@ -464,8 +464,9 @@ promiscuous mode` / `entered allmulticast mode`.
 
 **Worth a report** (with the `logread` output around it): `Out of order TX status report on DMA ring …`, a
 `Controller RESET` or `Controller restarted` line (from 2026-12-20 on the AC-PHY an out-of-order status is followed
-by one restart that brings the TX ring back in about half a second; still rare, so still worth a report), `PSM watchdog`, a `WARNING:` or `BUG:` with a call trace, or Wi-Fi
-that stops passing traffic.
+by one restart that brings the TX ring back in about half a second; still rare, so still worth a report), `PSM watchdog`,
+`MAC suspend failed` (repeating about once a second it means the radio has wedged, see Known issues), a `WARNING:` or
+`BUG:` with a call trace, or Wi-Fi that stops passing traffic.
 
 ## Known issues
 
@@ -475,6 +476,11 @@ that stops passing traffic.
 - "PHY transmission error": on the 5 GHz radio (BCM4360) now and then one warning at a `wifi` reload, harmless (the
   AC-PHY only logs it). On the 2.4 GHz radio (BCM4331) each error counts towards a controller restart after 1000,
   so report it if it does show up.
+- The 2.4 GHz radio (BCM4331) can wedge under hours of continuous full load (4 times in about 24 hours of alternating
+  upload and download runs on the R6400 v1): `MAC suspend failed` then repeats about once a second, the radio's
+  stations are dropped and it stays silent until `wifi down; wifi up` (or a reboot). The driver does not restart it by
+  itself yet; a change that lets the chip's own watchdog trigger a controller restart, as on the AC-PHY, is being
+  tested.
 - The R6400's 5 GHz radio (BCM4360) at full upload speed: "RX descriptor underrun" warnings (34 in 2 hours); the
   RX ring was full and the driver empties it again, throughput unaffected. The EA6900 shows the same. RPS for the
   Wi-Fi interfaces (in the FA kit) avoids them in our runs.

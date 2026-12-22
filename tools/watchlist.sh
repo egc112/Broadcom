@@ -19,7 +19,7 @@ chk() { # repo num
   fi
 }
 B=aleferri/b43-next
-for n in 144 137 135 134 133 124 123 122 119 111 109 107 106 105 104 102 40 95 91 90 87 20 77 76 86 54 18; do chk $B $n; done
+for n in 164 162 158 144 137 135 134 133 124 123 122 119 111 109 107 106 105 104 102 40 95 91 90 87 20 77 76 86 54 18; do chk $B $n; done
 echo "--- b43-next other issues/PRs updated since $SINCE:"
 gh api "repos/$B/issues?state=all&since=$SINCE&per_page=50" --jq '.[] | "  #\(.number) \(.state) \(.updated_at) \(.user.login) \(if .pull_request then "PR" else "issue" end): \(.title)"' 2>&1
 echo "--- b43-next commits since $SINCE:"

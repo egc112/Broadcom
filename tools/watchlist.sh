@@ -32,7 +32,7 @@ if ! brs=$(gh api 'repos/aleferri/openwrt-dev/branches?per_page=100' --jq '.[].n
   for br in $brs; do gh api "repos/aleferri/openwrt-dev/commits?sha=$br&since=$SINCE&per_page=30" --jq ".[] | \"  $br \(.sha[0:10]) \(.commit.committer.date): \(.commit.message | split(\"\\n\")[0])\"" 2>&1; done
 fi
 O=openwrt/openwrt
-for n in 27550 26717 27237 27276 27206 27196 27148 26789 25131 26970 27092 26806 12904 25164; do chk $O $n; done
+for n in 27733 27734 27730 27550 26717 27237 27276 27206 27196 27148 26789 25131 26970 27092 26806 12904 25164; do chk $O $n; done
 
 # --- netdev patchwork: patches (any state) submitted since SINCE whose name matches a term; errors printed.
 PW_SINCE=${SINCE%Z}

@@ -479,8 +479,8 @@ by one restart that brings the TX ring back in about half a second; still rare, 
 - The 2.4 GHz radio (BCM4331) can wedge under hours of continuous full load (4 times in about 24 hours of alternating
   upload and download runs on the R6400 v1): `MAC suspend failed` then repeats about once a second, the radio's
   stations are dropped and it stays silent until `wifi down; wifi up` (or a reboot). The driver does not restart it by
-  itself yet; a change that lets the chip's own watchdog trigger a controller restart, as on the AC-PHY, is being
-  tested.
+  itself yet; aleferri/b43-next#164 lets the chip's own watchdog trigger a controller restart, as on the AC-PHY (in
+  tests the station lost under 1 second of traffic).
 - The R6400's 5 GHz radio (BCM4360) at full upload speed: "RX descriptor underrun" warnings (34 in 2 hours); the
   RX ring was full and the driver empties it again, throughput unaffected. The EA6900 shows the same. RPS for the
   Wi-Fi interfaces (in the FA kit) avoids them in our runs.

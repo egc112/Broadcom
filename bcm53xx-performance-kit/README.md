@@ -194,6 +194,8 @@ irq-layout: phy0: irq 44 -> mask 2
 irq-layout: phy1: irq 45 -> mask 1
 ```
 
+The first line only appears at the boot that changes the `banirq` list; after that the list is already there.
+
 To give the interrupts back to irqbalance:
 
 ```sh
@@ -466,6 +468,12 @@ gets its own device packages; LuCI and irqbalance on top. No Wi-Fi driver of its
 and our parked ARL guard for the conduit move (strrs's checks in 703 remove what triggered it).
 
 ## Tested
+
+**2026-12-23, flashed**: these kit files with the b43-next kit, built on OpenWrt main a3f65f3c81 (Linux 6.18.68),
+on the R6400 v1 and v2, the R7000 and the EA6900 (settings kept, then a power cycle): on all four `irq-layout` set
+`eth2` (irq 36) and the 2.4 GHz radio (44) to mask 2 and the 5 GHz radio (45) to mask 1, irqbalance's `banirq` is
+36 44 45, and after boot the interrupt counts grow on those cores only (the few on the other core are from before
+the layout is set).
 
 **2026-12-12, OpenWrt main 4c0619be56 (Linux 6.18.67)**: the nvram fix, b43-next (pinned at 44694c91f7) and FA kits
 apply with their `apply.sh`; every kernel patch of the three applies to 6.18.67 without offsets or fuzz in the

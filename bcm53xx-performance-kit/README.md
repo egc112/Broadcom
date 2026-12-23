@@ -196,6 +196,11 @@ irq-layout: phy1: irq 45 -> mask 1
 
 The first line only appears at the boot that changes the `banirq` list; after that the list is already there.
 
+A pin can fail or be undone while a radio's driver is still requesting its interrupt at boot (once on the R6400 v1,
+2026-12-23: the 5 GHz radio kept mask 3 and no line was logged for it). Since 2026-12-23 the script therefore checks
+every mask every 2 seconds for a minute and pins again what is not right, with `phy1: irq 45 was back at mask 3,
+pinned again` in the log; a pin that still fails after that minute is logged as `NOT pinned`, with the error.
+
 To give the interrupts back to irqbalance:
 
 ```sh

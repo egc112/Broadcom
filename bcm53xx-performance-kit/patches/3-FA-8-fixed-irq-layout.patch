@@ -1,9 +1,9 @@
 diff --git a/target/linux/bcm53xx/base-files/etc/init.d/irq-layout b/target/linux/bcm53xx/base-files/etc/init.d/irq-layout
 new file mode 100755
-index 0000000..aa46b02
+index 0000000..8a5a275
 --- /dev/null
 +++ b/target/linux/bcm53xx/base-files/etc/init.d/irq-layout
-@@ -0,0 +1,91 @@
+@@ -0,0 +1,119 @@
 +#!/bin/sh /etc/rc.common
 +# bcm53xx performance kit: a fixed layout for the Ethernet and Wi-Fi
 +# interrupts on the dual-core Northstar boards. eth2 (the switch's CPU port 8)
@@ -41,7 +41,7 @@ index 0000000..aa46b02
 +}
 +
 +layout() {
-+	local n=0 eth="" pins="" ban="" p irq mask cur want
++	local n=0 t eth="" pins="" pinned="" ban="" p irq mask cur now want err
 +
 +	# The radios' drivers load late: wait up to two minutes for every PCI
 +	# radio and for eth2's interrupt
@@ -81,12 +81,40 @@ index 0000000..aa46b02
 +		log "irqbalance leaves$ban alone"
 +	fi
 +
++	# A write can fail, or be undone, while a radio's driver is just
++	# requesting its interrupt (seen at boot on the R6400 v1): check every
++	# mask every 2 seconds for a minute and pin again what is not right
++	t=0
++	while [ $t -lt 30 ]; do
++		[ $t -gt 0 ] && sleep 2
++		for p in $pins; do
++			irq=${p%%:*}
++			mask=${p#*:}
++			mask=${mask%%:*}
++			cur=$(cat "/proc/irq/$irq/smp_affinity" 2>/dev/null)
++			if [ -z "$cur" ] || [ $((0x$cur)) -ne "$mask" ]; then
++				{ echo "$mask" > "/proc/irq/$irq/smp_affinity"; } 2>/dev/null
++				now=$(cat "/proc/irq/$irq/smp_affinity" 2>/dev/null)
++				[ -n "$now" ] && [ $((0x$now)) -eq "$mask" ] || continue
++				case " $pinned " in
++				*" $p "*) log "${p##*:}: irq $irq was back at mask $cur, pinned again" ;;
++				esac
++			fi
++			case " $pinned " in
++			*" $p "*) ;;
++			*) log "${p##*:}: irq $irq -> mask $mask"; pinned="$pinned $p" ;;
++			esac
++		done
++		t=$((t + 1))
++	done
 +	for p in $pins; do
 +		irq=${p%%:*}
 +		mask=${p#*:}
 +		mask=${mask%%:*}
-+		echo "$mask" > "/proc/irq/$irq/smp_affinity" &&
-+			log "${p##*:}: irq $irq -> mask $mask"
++		cur=$(cat "/proc/irq/$irq/smp_affinity" 2>/dev/null)
++		[ -n "$cur" ] && [ $((0x$cur)) -eq "$mask" ] && continue
++		err=$( { echo "$mask" > "/proc/irq/$irq/smp_affinity"; } 2>&1 )
++		log "${p##*:}: irq $irq NOT pinned, mask ${cur:-unreadable}${err:+: $err}"
 +	done
 +	[ $n -lt 60 ] || log "gave up waiting: eth2 '${eth:-none}', radios $(ls /sys/class/ieee80211 2>/dev/null | wc -l) of $(radios_expected)"
 +}

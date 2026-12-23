@@ -462,11 +462,12 @@ promiscuous mode` / `entered allmulticast mode`.
 - `TX status on DMA ring N with the cookie of the last one (…): taken for slot …` (b43-next from 2026-12-18 on): a
   few times a day on the BCM4360; the driver recognised a known firmware quirk and handled it.
 
-**Worth a report** (with the `logread` output around it): `Out of order TX status report on DMA ring …`, a
-`Controller RESET` or `Controller restarted` line (from 2026-12-20 on the AC-PHY an out-of-order status is followed
-by one restart that brings the TX ring back in about half a second; still rare, so still worth a report), `PSM watchdog`,
-`MAC suspend failed` (repeating about once a second it means the radio has wedged, see Known issues), a `WARNING:` or
-`BUG:` with a call trace, or Wi-Fi that stops passing traffic.
+**Worth a report** (with the `logread` output around it):  
+- `Out of order TX status report on DMA ring …`  
+- `Controller RESET` or `Controller restarted` line (from 2026-12-20 on the AC-PHY an out-of-order status is followed
+by one restart that brings the TX ring back in about half a second; still rare, so still worth a report), `PSM watchdog`  
+- `MAC suspend failed` (repeating about once a second it means the radio has wedged, see Known issues)   
+- `WARNING:` or `BUG:` with a call trace, or Wi-Fi that stops passing traffic.  
 
 ## Known issues
 

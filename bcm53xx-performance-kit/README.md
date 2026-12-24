@@ -168,17 +168,57 @@ busy 5 GHz radio then left so little time for the 2.4 GHz radio that its receive
 seconds it acknowledged nothing, and a client that checked the link disconnected. That is why `3-FA-4` switches
 irqbalance on.
 
-irqbalance places the radios on a core each, but it leaves `eth2`, the interface the
-switch hangs off with the CPU on port 8, where it is, which on these routers means core 0. It judges load by the
-interrupt count, and `eth2` raises few interrupts even when busy. When the 5 GHz radio is also on core 0, a 5 GHz
-download from a LAN host loses speed: on the EA6900 it dropped from about 360 to about 310 Mbit/s (b43-ac-wip,
-2026-11). Running irqbalance longer does not change this. Nor is its choice fixed: after a radio was restarted on
-the R6400 v1 (2026-12-21), irqbalance put the 2.4 GHz radio on core 0 with `eth2` and the 5 GHz radio alone on
-core 1. With both radios busy the 2.4 GHz radio then fell about ten times behind (downloads of 9 to 15 Mbit/s
-instead of 106 to 122) and left 43 to 48 % of a client's frames unacknowledged, against 1.1 % in the fixed
-layout.
+irqbalance places the radios on a core each, but it leaves `eth2`, the interface the switch hangs off with the CPU on
+port 8 (on these routers both the LAN ports and `wan`), where it is, which on these routers means core 0. It judges
+load by the interrupt count, and `eth2` raises few interrupts even when it is the busiest thing on the router: at
+full speed its receive work (softirq) takes a whole core. irqbalance does not react to that. On the R6400 v2
+(2026-12-24) it kept `eth2` and the 5 GHz radio together on core 0 through every load below, core 0 at up to 99 % and
+core 1 at 20-77 %, also with its interval cut from 10 s to 1 s (`-t 1`): not one move in 126 one-second samples. On
+the EA6900 that choice took a 5 GHz download from a LAN host from about 360 to about 310 Mbit/s (b43-ac-wip,
+2026-11). Nor is its choice fixed: after a radio was restarted on the R6400 v1 (2026-12-21), irqbalance put the
+2.4 GHz radio on core 0 with `eth2` and the 5 GHz radio alone on core 1. With both radios busy the 2.4 GHz radio then
+fell about ten times behind (downloads of 9 to 15 Mbit/s instead of 106 to 122) and left 43 to 48 % of a client's
+frames unacknowledged.
 
-`3-FA-8` sets a fixed layout at boot, with `/etc/init.d/irq-layout`: `eth2` and the 2.4 GHz radios on core 1, the
+### Which layout for which use
+
+Whatever shares a core with `eth2` gets what `eth2` leaves over, and under full load that is little. With two cores
+and three busy interrupts one of the radios has to share, so there is no layout that is best for everything. Measured
+on the R6400 v2 (2026-12-24, b43-next, 5 GHz ch 149 VHT80 with a three-stream client, 2.4 GHz ch 11 HT20, software +
+hardware flow offloading, GRO off on `wan`), Mbit/s, the range over two to four runs of 30 s:
+
+| | A: `eth2` + 2.4 GHz on core 1, 5 GHz on core 0 (`3-FA-8`) | B: `eth2` + 5 GHz on core 0, 2.4 GHz on core 1 (irqbalance's choice) | D: `eth2` alone on core 1, both radios on core 0 |
+|---|---|---|---|
+| 5 GHz TCP download through NAT | 458-524 | 458-470 | 461-471 |
+| the same, with a light 2.4 GHz load (5 Mbit/s + 50 pings/s) | 472-519 | 409-437 | 435-437 |
+| ↳ 2.4 GHz ping, median | 8-25 ms | 2-3 ms | 6-7 ms |
+| both radios downloading through NAT (5 + 2.4 GHz) | 414-486 + 42-78 | 315-335 + 94-128 | 362-366 + 85-87 |
+| both radios downloading from a LAN host (5 + 2.4 GHz) | 364-388 + **2-22** | 217-256 + 75-128 | 281-284 + 77-79 |
+| 5 GHz UDP download through NAT, 600 Mbit/s offered | 554-579 | **292-345** (42-51 % lost) | 422-474 |
+| 5 GHz UDP download from a LAN host, 600 Mbit/s offered | 417-430 | **111-125** (76-79 % lost) | 414-424 |
+| the UDP download with the light 2.4 GHz load, through NAT | 500-550 | 156-202 | 366-368 |
+| ↳ 2.4 GHz ping, median / 99th percentile | 53-116 / 220-350 ms | 2-4 / 9-12 ms | 17-34 ms / 0.85-1.04 s |
+
+- **A** (the default): the most 5 GHz throughput in every case, and the only layout that keeps it when more is sent
+  than the radio can carry (a UDP stream above its rate). The 2.4 GHz radio pays: its ping goes up as soon as the 5 GHz
+  radio is busy, and with both radios downloading from the LAN it got only 2 to 22 Mbit/s. On the R6400 v1 (2026-12-21,
+  a different load) the 2.4 GHz radio kept 106 to 122 Mbit/s in this layout, so how much it loses depends on the board
+  and the load.
+- **B**: the 2.4 GHz radio stays responsive (2 to 4 ms) whatever the 5 GHz radio does, and gets the most when both
+  download. The 5 GHz radio loses 7-15 % with TCP, and collapses when more UDP is sent to it than it can carry (to about
+  110 Mbit/s from a LAN host, most of it lost). On the R6400 v1 (2026-12-19) a UDP download went from 145 to 439 Mbit/s
+  when the 5 GHz radio was moved off `eth2`'s core. TCP adapts its rate and does not get there.
+- **D**: in between. Neither radio waits behind `eth2`, but they share a core: with both busy the 5 GHz radio loses
+  10-25 %, the 2.4 GHz radio is not starved, and its ping stays lower than in A but has long outliers (up to 1.4 s)
+  under the UDP overload.
+
+So: mainly 5 GHz, or the highest throughput: A. Clients on 2.4 GHz that need a quick answer (calls, games) while the
+5 GHz radio is busy, with mostly TCP traffic: B, pinned rather than left to irqbalance, so that a radio restart cannot
+move the 2.4 GHz radio onto `eth2`'s core. D if neither may fall far behind.
+
+### What 3-FA-8 does
+
+`3-FA-8` sets layout A at boot, with `/etc/init.d/irq-layout`: `eth2` and the 2.4 GHz radios on core 1, the
 5 GHz radios on core 0. It finds `eth2` by name and each radio through the PCI device it sits on, and takes the
 band from `iw phy`, so it does not depend on interrupt numbers or on which PCIe slot holds which band. It keeps
 trying for up to two minutes in the background, because the radios' interrupts only appear once their driver has
@@ -201,17 +241,79 @@ A pin can fail or be undone while a radio's driver is still requesting its inter
 every mask every 2 seconds for a minute and pins again what is not right, with `phy1: irq 45 was back at mask 3,
 pinned again` in the log; a pin that still fails after that minute is logged as `NOT pinned`, with the error.
 
-To give the interrupts back to irqbalance:
+### Another layout by hand
+
+The layout is set by three values in `/etc/init.d/irq-layout` on the router (mask 1 is core 0, mask 2 is core 1):
+the `2` in `pins="$eth:2:eth2"` is `eth2`'s core, the `mask=1` line the 5 GHz radios' and the `mask=2` line the
+2.4 GHz radios'. As the image has it (layout A):
+
+```sh
+	[ -n "$eth" ] && pins="$eth:2:eth2"
+	...
+		if iw phy "$p" info | grep -qE '\* 5[0-9]{3}(\.[0-9])? MHz'; then
+			mask=1
+		else
+			mask=2
+		fi
+```
+
+For layout B, `eth2` on core 0 with the 5 GHz radios:
+
+```sh
+sed -i 's/pins="$eth:2:eth2"/pins="$eth:1:eth2"/' /etc/init.d/irq-layout
+```
+
+which leaves
+
+```sh
+	[ -n "$eth" ] && pins="$eth:1:eth2"
+	...
+			mask=1
+		else
+			mask=2
+```
+
+For layout D, the 2.4 GHz radios on core 0 with the 5 GHz radios and `eth2` alone on core 1:
+
+```sh
+sed -i 's/^\([[:space:]]*\)mask=2$/\1mask=1/' /etc/init.d/irq-layout
+```
+
+which leaves
+
+```sh
+	[ -n "$eth" ] && pins="$eth:2:eth2"
+	...
+			mask=1
+		else
+			mask=1
+```
+
+Check the result with `grep 'eth:.:eth2\|mask=[12]$' /etc/init.d/irq-layout`. Back to layout A, as the image has it:
+
+```sh
+cp /rom/etc/init.d/irq-layout /etc/init.d/irq-layout
+```
+
+Then reboot, or stop the copy of the script that may still be running and start the changed one:
+
+```sh
+kill $(pgrep -f /etc/init.d/irq-layout) 2>/dev/null
+service irq-layout restart
+```
+
+The script keeps checking the masks for a minute after it starts, and an old copy that is still checking would put
+back the old masks while the new one sets the new ones. `logread -e irq-layout` shows the new masks (`eth2: irq 36 ->
+mask 1` for layout B), and `cat /proc/irq/<n>/effective_affinity` gives 1 for core 0 and 2 for core 1. A sysupgrade
+without `-c` brings back layout A, as it replaces the script: make the change again after one.
+
+To give the interrupts back to irqbalance (layout B on these routers, but not pinned):
 
 ```sh
 service irq-layout disable
 uci delete irqbalance.irqbalance.banirq && uci commit irqbalance
 service irqbalance restart
 ```
-
-With this layout the EA6900's 5 GHz download was back at about 360 Mbit/s. On the R6400 v1 (2026-12-19, b43-next, a
-5 GHz station through the router's NAT) it gave the best TCP download, 432 Mbit/s, against 400 with irqbalance's
-choice of `eth2` and the 5 GHz radio on core 0; a UDP download went from 145 to 439 Mbit/s.
 
 ## GRO off for software flow offloading
 

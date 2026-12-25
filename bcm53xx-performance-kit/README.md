@@ -201,9 +201,9 @@ hardware flow offloading, GRO off on `wan`), Mbit/s, the range over two to four 
 
 - **A** (the default): the most 5 GHz throughput in every case, and the only layout that keeps it when more is sent
   than the radio can carry (a UDP stream above its rate). The 2.4 GHz radio pays: its ping goes up as soon as the 5 GHz
-  radio is busy, and with both radios downloading from the LAN it got only 2 to 22 Mbit/s. On the R6400 v1 (2026-12-21,
-  a different load) the 2.4 GHz radio kept 106 to 122 Mbit/s in this layout, so how much it loses depends on the board
-  and the load.
+  radio is busy, and with both radios downloading from the LAN it got only 2 to 22 Mbit/s. The R6400 v1 does the same
+  under full load (9 to 21 Mbit/s, see [below](#the-same-on-the-r6400-v1)); under a different load, on 2026-12-21, its
+  2.4 GHz radio kept 106 to 122 Mbit/s.
 - **B**: the 2.4 GHz radio stays responsive (2 to 4 ms) whatever the 5 GHz radio does, and gets the most when both
   download. The 5 GHz radio loses 7-15 % with TCP, and collapses when more UDP is sent to it than it can carry (to about
   110 Mbit/s from a LAN host, most of it lost). On the R6400 v1 (2026-12-19) a UDP download went from 145 to 439 Mbit/s
@@ -215,6 +215,30 @@ hardware flow offloading, GRO off on `wan`), Mbit/s, the range over two to four 
 So: mainly 5 GHz, or the highest throughput: A. Clients on 2.4 GHz that need a quick answer (calls, games) while the
 5 GHz radio is busy, with mostly TCP traffic: B, pinned rather than left to irqbalance, so that a radio restart cannot
 move the 2.4 GHz radio onto `eth2`'s core. D if neither may fall far behind.
+
+#### The same on the R6400 v1
+
+Measured on 2026-12-25 with b43-next main 78c3cfd plus the airtime patch of
+[b43-next#175](https://github.com/aleferri/b43-next/issues/175), 5 GHz ch 36 VHT80 with a three-stream client, 2.4 GHz
+ch 11 HT40, software + hardware flow offloading on, GRO off on `wan`. Mbit/s, the range over two to six runs of 15 to 22 s:
+
+| | A: `eth2` + 2.4 GHz on core 1, 5 GHz on core 0 (`3-FA-8`) | B: `eth2` + 5 GHz on core 0, 2.4 GHz on core 1 | D: `eth2` alone on core 1, both radios on core 0 |
+|---|---|---|---|
+| 5 GHz TCP download through NAT | 445-475 | 409-412 | 418-428 |
+| both radios downloading through NAT (5 + 2.4 GHz) | 447-460 + 15-21 | 204-209 + 223-228 | 328-341 + 69-93 |
+| both radios uploading through NAT (5 + 2.4 GHz) | 276-304 + 87-109 | 104-108 + 255-268 | 187-238 + 111-154 |
+| 5 GHz UDP download through NAT, 600 Mbit/s offered | 509-551 | **135-140** | 467-507 |
+| 5 GHz TCP download from a LAN host | 363-365 | 331-334 | 363 |
+| both radios downloading from a LAN host (5 + 2.4 GHz) | 327-342 + 9-20 | 120-132 + 209-221 | 263-277 + 66-74 |
+| ↳ 2.4 GHz ping, average / highest | 51-54 / 109 ms | 18-20 / 32 ms | 18-24 / 42 ms |
+| ↳ 5 GHz ping, average / highest | 22-23 / 24 ms | 32-37 / 62 ms | 13-15 / 54 ms |
+| 5 GHz UDP download from a LAN host, 600 Mbit/s offered | 394-398 | **131-137** | 393-395 |
+
+The v1 shows the same picture as the v2: A has the most 5 GHz throughput and the highest total when both radios
+download, and B collapses under too much UDP. The CPU (800 MHz) is the limit: with both radios downloading through NAT in
+layout A, core 1 is 99 % busy, nearly all of it softirq, and core 0 93-94 %. When the 2.4 GHz clients of a v1 are busy
+too, D is worth a try: about 80 instead of 18 Mbit/s for them, for about 25 % less on 5 GHz. The ping was not measured
+under the UDP overload that gave the long outliers on the v2.
 
 ### What 3-FA-8 does
 

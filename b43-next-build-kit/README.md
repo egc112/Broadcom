@@ -527,6 +527,21 @@ by one restart that brings the TX ring back in about half a second; still rare, 
 - With `legacy_rates` off (the OpenWrt default) the AP beacons at 6 Mb/s and does not answer probe
   requests sent at CCK rates; some scanners then show the AP coming and going. `option legacy_rates '1'`
   on the radio changes that.
+- Some simple 2.4 GHz devices (IoT plugs, sensors and the like) have trouble with LDPC, the stronger error correction
+  of 802.11n, although they say they support it: they connect badly, drop out or are slow. LDPC is on by default; to
+  switch it off for the 2.4 GHz radio (`radio0` here, check yours with `uci show wireless | grep band`):
+
+  ```sh
+  uci set wireless.radio0.ldpc='0'
+  uci commit wireless
+  wifi reload
+  ```
+
+  This works in both directions, for all clients of that radio; `uci delete wireless.radio0.ldpc` and the last two
+  lines switch it on again. Measured on the R6400 v1 (BCM4331): no frame with LDPC either way with the option at 0, all
+  of them with it on. The BCM4360 (R7000, EA6900) should follow the same setting on 2.4 GHz, not measured. LDPC helps at
+  a weak signal, so leave it on if nothing is wrong. The BCM4331 itself sends LDPC only from
+  [b43-next#190](https://github.com/aleferri/b43-next/pull/190) on (not in this kit yet); it already receives it.
 - "PHY transmission error": on the 5 GHz radio (BCM4360) now and then one warning at a `wifi` reload, harmless (the
   AC-PHY only logs it). On the 2.4 GHz radio (BCM4331) each error counts towards a controller restart after 1000,
   so report it if it does show up.

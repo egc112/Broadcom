@@ -538,9 +538,9 @@ by one restart that brings the TX ring back in about half a second; still rare, 
   ```
 
   This works in both directions, for all clients of that radio; `uci delete wireless.radio0.ldpc` and the last two
-  lines switch it on again. Measured on the R6400 v1 (BCM4331): no frame with LDPC either way with the option at 0, all
-  of them with it on. The BCM4360 (R7000, EA6900) should follow the same setting on 2.4 GHz, not measured. LDPC helps at
-  a weak signal, so leave it on if nothing is wrong. The BCM4331 itself sends LDPC only from
+  lines switch it on again. Measured on the 2.4 GHz radio of the R6400 v1 (BCM4331) and the R7000 (BCM4360): no frame
+  with LDPC either way with the option at 0, all of them with it on. The EA6900 has the same BCM4360, not measured
+  there. LDPC helps at a weak signal, so leave it on if nothing is wrong. The BCM4331 itself sends LDPC only from
   [b43-next#190](https://github.com/aleferri/b43-next/pull/190) on (not in this kit yet); it already receives it.
 - "PHY transmission error": on the 5 GHz radio (BCM4360) now and then one warning at a `wifi` reload, harmless (the
   AC-PHY only logs it). On the 2.4 GHz radio (BCM4331) each error counts towards a controller restart after 1000,

@@ -54,10 +54,13 @@ For Wi-Fi and the flow accelerator, apply the [b43-next kit](../b43-next-build-k
 With the XVortex CFE, upload `squashfs.trx` directly. There is no need for the `initramfs.trx` first:
 
 1. Give the PC a fixed address in the range of the CFE, for example 192.168.1.10 / 255.255.255.0, and connect it to
-   LAN port 1. The CFE listens on the address in nvram `lan_ipaddr`, usually 192.168.1.1.
+   LAN port 1. The CFE listens on the address in nvram `lan_ipaddr`, which after DD-WRT is usually your last DD-WRT
+   LAN address and not always 192.168.1.1. Check it first with `nvram get lan_ipaddr`.
 2. Switch the router off, hold Reset, switch it on and keep holding until the logo goes off (8-12 seconds). Never hold
    WPS while switching on: that clears the nvram.
-3. Open `http://192.168.1.1` (http, not https) and upload `openwrt-bcm53xx-generic-linksys_ea6900-squashfs.trx`.
+3. Open `http://<lan_ipaddr>` (http, not https) in a private (incognito) browser window and upload
+   `openwrt-bcm53xx-generic-linksys_ea6900-squashfs.trx`. If it stays at "uploading", nothing was written: try another
+   browser.
 4. Leave the router alone for 10 minutes: the first start prepares the rest of the flash.
 5. Set the PC back to DHCP and open `http://192.168.1.1`, user root, no password.
 

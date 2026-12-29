@@ -6,7 +6,7 @@ Patches and files for Broadcom BCM53xx ARM routers running OpenWrt, e.g. the Net
 |---|---|
 | [linksys-ea6900](linksys-ea6900/) | **OpenWrt for the Linksys EA6900 v1** (with the Asus-style XVortex CFE): install from DD-WRT, recovery, patches for an own build. The board is in OpenWrt main since 2026-12-03 ([openwrt/openwrt#26316](https://github.com/openwrt/openwrt/pull/26316)); its Wi-Fi needs the [b43-next kit](b43-next-build-kit/). |
 | | **Two build kits** for OpenWrt main, test versions of 2026-11-23 to 2026-12-12. Apply them in the order of their numbers; they work without each other. Kit 0, the `nvram commit` fix, is gone: it is in OpenWrt main since 2026-12-12 ([openwrt/openwrt#26981](https://github.com/openwrt/openwrt/pull/26981), 601457984e), so build from that main or later ([the last version with kit 0](https://github.com/egc112/Broadcom/tree/5f2f9ab/nvram-fix-kit)). Kit 1, the EA6900 board, is gone: the board is in OpenWrt main since 2026-12-03, so the kits need main of that day or later, the FA kit main with Linux 6.18.67 (8966964a68) ([the last version with kit 1](https://github.com/egc112/Broadcom/tree/c5c604c)). |
-| [b43-next-build-kit](b43-next-build-kit/) | **2: b43-next as the Wi-Fi driver** for the R6400 v1/v2 and the EA6900 ([b43-next](https://github.com/aleferri/b43-next), BCM4331 + BCM4360): openwrt/openwrt#26717 + the device selection; replaces the EA6900 build kit and the [b43-80211n patch series](https://github.com/egc112/Broadcom/tree/3707550/b43-80211n) (removed; rc15 images: [release](../../releases/tag/b43-80211n-rc15)). |
+| [b43-next-build-kit](b43-next-build-kit/) | **2: b43-next as the Wi-Fi driver** for the R6400 v1/v2, the R6700 v3, the R7000 and the EA6900 ([b43-next](https://github.com/aleferri/b43-next), BCM4331 + BCM4360): openwrt/openwrt#26717 + the device selection; replaces the EA6900 build kit and the [b43-80211n patch series](https://github.com/egc112/Broadcom/tree/3707550/b43-80211n) (removed; rc15 images: [release](../../releases/tag/b43-80211n-rc15)). |
 | [bcm53xx-performance-kit](bcm53xx-performance-kit/) | **3: the FA kit, the hardware flow accelerator for all bcm53xx (Northstar) boards**: openwrt/openwrt#26789 (CPU port 8, the FA driver, 2 Gbit/s on port 8) + port 5 and the tag for all boards + PPPoE kept in software + irqbalance and RPS for Wi-Fi. Tested on the EA6900 and the R6400 v1/v2; **read its bricking warning first**. To use the FA: both flow offloading options on, then **reboot**. |
 | [flash-layout.md](flash-layout.md) | **Flash layout and free space** on the EA6900, R6400 v1/v2 and R7000, measured: why the R7000 gets only 32 MiB of its 128 MiB NAND, and three ways to free the rest; our choice, the R7000 large-image layout (UBI up to ~85 MiB, `board_data` kept), with its patch and procedure (not yet flashed) |
 | [new-device-support.md](new-device-support.md) | **How to get a Broadcom Northstar router supported in OpenWrt**: the board (DTS on CPU port 8), Wi-Fi with b43-next and the flow accelerator (port 5), with the Linksys EA6900 as the worked example |
@@ -16,8 +16,15 @@ What it adds up to: [measured best-case figures for the R6400 v2](r6400-v2-showc
 
 ## ASUS RT-AC68U image: which routers
 
-OpenWrt builds the `asus_rt-ac68u` image for the **RT-AC68U, the RT-AC66U B1 and the RT-AC68W**. I don't have any of
-them, so the image is untested by me.
+OpenWrt builds the `asus_rt-ac68u` image for the **RT-AC68U, the RT-AC66U B1 and the RT-AC68W**, and it also runs on
+the **RT-AC1900P**. I don't have any of them, so the image is untested by me.
+
+**RT-AC1900P** (two cores at 1.4 GHz, 256 MB RAM, 128 MB flash, two BCM4360 radios): a user runs the `squashfs.trx` image
+of the 23 December release on it, installed from the ASUS mini CFE web page (2026-12-29). Both radios work with b43-next,
+at about the same speed as with DD-WRT and FreshTomato according to the user, and the WAN port and a LAN port link at
+1 Gbit/s. Not reported yet: the LAN port numbers, USB 3, the LEDs and the buttons. OpenWrt shows the router as "Asus
+RT-AC68U (BCM4708)". Upload `squashfs.trx` directly: the CFE did not accept the `initramfs.trx` image. Coming from DD-WRT,
+clear the NVRAM on the CFE's page, because its Wi-Fi power values stay there otherwise.
 
 The image's device tree is written for the BCM4708, but it also runs on units with the newer chips: an RT-AC66U B1 with
 a BCM47094 runs it ([#1](https://github.com/egc112/Broadcom/issues/1)), and flatstik tests b43-next on both of its radios
@@ -25,7 +32,7 @@ a BCM47094 runs it ([#1](https://github.com/egc112/Broadcom/issues/1)), and flat
 BCM4709 and BCM47094 device trees differ from the BCM4708 one in the serial console's clock and, on the BCM47094, in the
 USB 3 PHY, so on such a unit the serial console and USB 3 may not work right.
 
-Other variants, such as the RT-AC68P, the RT-AC1900P and the other RT-AC68U hardware revisions, are not in OpenWrt's
+Other variants, such as the RT-AC68P and the other RT-AC68U hardware revisions, are not in OpenWrt's
 list. Those with a BCM4708, BCM4709 or BCM47094 and two BCM4360 radios are the same kind of hardware and will probably
 work, but that is untested with this image. One report so far: an RT-AC68U V3 (BCM47094, two BCM4360 radios, front-end
 control 6) runs b43-next on both radios, on its owner's own build rather than this image
@@ -35,6 +42,14 @@ control 6) runs b43-next on both radios, on its owner's own build rather than th
 stock firmware, `cat /proc/cpuinfo` must show `ARMv7` / `CPU architecture: 7`. Later ASUS revisions on a different
 Broadcom platform show ARMv8 and cannot run this image. Make sure you can recover the router (the ASUS mini CFE web
 recovery) before you try.
+
+## Netgear R6700 v3
+
+The **R6700 v3** is an R6400 v2 with another board ID (`U12H332T77_NETGEAR`), so OpenWrt shows it as "Netgear R6400 V2".
+It needs its own `.chk` file for the first flash, `netgear_r6700-v3-squashfs.chk`, because the stock firmware checks the
+board ID; the [b43-next kit](b43-next-build-kit/) builds it since 2026-12-29. A user installed it from the stock firmware's
+update page (2026-12-29): the LAN ports have the right numbers and both radios work with b43-next. Not reported yet: the
+WAN port, USB, the LEDs and the long-term stability. The R6700 **v1** is a different router.
 
 ## Warning: `nvram commit` can leave the router without Ethernet
 

@@ -1,12 +1,12 @@
 # b43-next kit: OpenWrt with b43-next for the Broadcom (bcm53xx) routers
 
-For the **Netgear R6400 v1 and v2**, the **Netgear R6700 v3**, the **Netgear R7000** and the **Linksys EA6900 v1**
+For the **Netgear R6400 v1 and v2**, the **Netgear R6700 v3**, the **Netgear R7000**, the **Linksys EA6700** and the **Linksys EA6900 v1**
 (in OpenWrt main since 2026-12-03). It builds OpenWrt main with [b43-next](https://github.com/aleferri/b43-next) as the Wi-Fi driver. b43-next
 is b43 with its own copies of bcma and ssb, in one module that loads next to the kernel's. It drives the BCM4331
 (HT-PHY, the 2.4 GHz radio of the R6400) and the BCM4360 (AC-PHY, both radios of the EA6900 and the R7000, and the 5 GHz
 radio of the R6400).
 
-Changes on 2026-12-29: new `2-B43-8`, an image for the Netgear R6700 v3 (an R6400 v2 with another board ID and name) and the ASUS
+Changes on 2026-12-29: new `2-B43-9`, an image for the Linksys EA6700 (a user has it running); new `2-B43-8`, an image for the Netgear R6700 v3 (an R6400 v2 with another board ID and name) and the ASUS
 RT-AC1900P listed on the RT-AC68U image; the `diffconfig` selects the R6700 v3. A user of each router has the image running.
 The rest of the kit is unchanged and applies to OpenWrt main adf5df1988 (2026-12-29) too.
 
@@ -117,8 +117,9 @@ R6400 patch series in [b43-80211n](https://github.com/egc112/Broadcom/tree/37075
 | `patches/2-B43-6-b43-next-vendor-qam256.patch` | b43-next opts in to #27148 when it is loaded with `vht2g=1` (package patch `100-vht2g-vendor-qam256.patch`); needs `2-B43-5` |
 | `patches/2-B43-7-b43-next-airtime-once-per-interrupt.patch` | b43-next registers the airtime of #167 once per interrupt instead of for every frame, see [b43-next#175](https://github.com/aleferri/b43-next/issues/175) (package patch `110-airtime-register-once-per-interrupt.patch`); goes away when b43-next has its own fix |
 | `patches/2-B43-8-rt-ac1900p-and-r6700-v3.patch` | the image `netgear_r6700-v3` (the R6400 v2's device tree with its own name, board ID `U12H332T77_NETGEAR`, kernel patch `328-ARM-dts-BCM5301X-add-Netgear-R6700-v3.patch`), and the RT-AC1900P as another name of the RT-AC68U image; needs `2-B43-1`, goes away when both are in OpenWrt main |
+| `patches/2-B43-9-ea6700.patch` | the image `linksys_ea6700`: device tree (kernel patch `388-ARM-dts-BCM5301X-add-Linksys-EA6700.patch`), MAC addresses, the logo LED, and clearing the CFE's `partialboots` counter as on the EA6900; needs `2-B43-1` |
 | `luci/2-B43-5-luci-vht-2.4ghz-openwrt-27148.patch` | optional, #27148's LuCI part: LuCI offers "20 MHz QAM-256" and "40 MHz QAM-256" in 802.11n mode on 2.4 GHz. A patch for the LuCI feed, so it goes in after `./scripts/feeds update -a` (see Build); `apply.sh` does not apply it |
-| `diffconfig` | R6400 v1 and v2, the R6700 v3, the R7000 and the EA6900 in one multi-profile build; kmod-b43-next, LuCI, iperf3, iw-full |
+| `diffconfig` | R6400 v1 and v2, the R6700 v3, the R7000, the EA6700 and the EA6900 in one multi-profile build; kmod-b43-next, LuCI, iperf3, iw-full |
 | `apply.sh` | applies the patches to an OpenWrt tree and adds the diffconfig to its `.config` |
 
 ## Build
@@ -152,7 +153,7 @@ Keep `CONFIG_TARGET_PER_DEVICE_ROOTFS` ("Use a per-device root filesystem that a
 multi-profile build without it, the device packages (the Wi-Fi driver, the USB modules) do not end up in the images.
 
 Images: `bin/targets/bcm53xx/generic/`: `*netgear_r6400-v1-squashfs.chk`, `*netgear_r6400-v2-squashfs.chk`,
-`*netgear_r6700-v3-squashfs.chk`, `*linksys_ea6900-squashfs.trx`. b43-next runs on the kernel's own bcma bus, so the radios have the same paths in
+`*netgear_r6700-v3-squashfs.chk`, `*linksys_ea6700-squashfs.trx`, `*linksys_ea6900-squashfs.trx`. b43-next runs on the kernel's own bcma bus, so the radios have the same paths in
 `/etc/config/wireless` as with kmod-b43 (`.../bcma1:1`, `.../bcma2:1`).
 
 **Upgrading from a build with b43-next's own bus** (radio paths ending in `.../bcmn0:1` and

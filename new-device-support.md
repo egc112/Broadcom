@@ -156,8 +156,9 @@ The full EA6900 DTS, image definition and board.d lines, as merged into OpenWrt 
    wrong flash or ECC setting cannot damage anything.
 2. Check: every switch port, WAN DHCP, the MAC addresses (the same as the stock firmware's), both USB ports with a
    stick, every LED and button, `/proc/mtd`, `nvram show`.
-3. Then the squashfs image, and: ten cold boots, warm reboots, sysupgrade with and without keeping the settings,
-   and the recovery once more.
+3. Then the squashfs image, **through the recovery again, not with LuCI or `sysupgrade` from the running initramfs**: on an
+   EA6700 that route left the router unreachable, twice (2026-12-29), while the same file worked through the recovery.
+   After that: ten cold boots, warm reboots, sysupgrade with and without keeping the settings, and the recovery once more.
 
 ## 3. Wi-Fi with b43-next
 

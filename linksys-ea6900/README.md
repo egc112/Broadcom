@@ -64,9 +64,10 @@ With the XVortex CFE, upload `squashfs.trx` directly. There is no need for the `
 4. Leave the router alone for 10 minutes: the first start prepares the rest of the flash.
 5. Set the PC back to DHCP and open `http://192.168.1.1`, user root, no password.
 
-**Do not upgrade from a running `initramfs.trx` with LuCI or `sysupgrade`.** It has worked here once, but the upgrade
-script then builds a temporary file of 126 MiB in memory, and does not notice when that fails. If you are in the
-initramfs, copy the `squashfs.trx` to `/tmp` and write it with `mtd -r write /tmp/<file> firmware`.
+**Do not upgrade from a running `initramfs.trx` with LuCI or `sysupgrade`.** It has worked here once, but on an
+EA6700 it left the router unreachable, twice. The upgrade script does not check that it runs from an initramfs, and can
+then overwrite the whole firmware with only a kernel. If you are in the initramfs, copy the `squashfs.trx` to `/tmp` and
+write it with `mtd -r write /tmp/<file> firmware`.
 An upgrade from an installed OpenWrt is not affected.
 
 ## Extra notes

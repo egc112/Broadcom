@@ -41,12 +41,30 @@ The EA6900 is in OpenWrt main since 2026-12-03, so no patch is needed:
    Target Profile **Linksys EA6900**. Add LuCI and anything else you want (the
    [FA kit](../bcm53xx-performance-kit/) adds irqbalance and switches it on).
 3. `make -j$(nproc)`. The images are in `bin/targets/bcm53xx/generic/`:
-   `openwrt-bcm53xx-generic-linksys_ea6900-squashfs.trx` (install/upgrade) and `-initramfs.trx`.
+   `openwrt-bcm53xx-generic-linksys_ea6900-squashfs.trx` (install, upgrade and recovery) and `-initramfs.trx`
+   (runs from memory, only for testing).
 
 For Wi-Fi and the flow accelerator, apply the [b43-next kit](../b43-next-build-kit/) and the
 [FA kit](../bcm53xx-performance-kit/) first, on OpenWrt main 601457984e (2026-12-12) or later. The stand-alone
 `patches/EA6900.patch` that used to be here, from before the board went into OpenWrt, is in git history
 ([c5c604c](https://github.com/egc112/Broadcom/tree/c5c604c/linksys-ea6900/patches)).
+
+## Installing from the CFE's recovery page
+
+With the XVortex CFE, upload `squashfs.trx` directly. There is no need for the `initramfs.trx` first:
+
+1. Give the PC a fixed address in the range of the CFE, for example 192.168.1.10 / 255.255.255.0, and connect it to
+   LAN port 1. The CFE listens on the address in nvram `lan_ipaddr`, usually 192.168.1.1.
+2. Switch the router off, hold Reset, switch it on and keep holding until the logo goes off (8-12 seconds). Never hold
+   WPS while switching on: that clears the nvram.
+3. Open `http://192.168.1.1` (http, not https) and upload `openwrt-bcm53xx-generic-linksys_ea6900-squashfs.trx`.
+4. Leave the router alone for 10 minutes: the first start prepares the rest of the flash.
+5. Set the PC back to DHCP and open `http://192.168.1.1`, user root, no password.
+
+**Do not upgrade from a running `initramfs.trx` with LuCI or `sysupgrade`.** It has worked here once, but the upgrade
+script then builds a temporary file of 126 MiB in memory, and does not notice when that fails. If you are in the
+initramfs, copy the `squashfs.trx` to `/tmp` and write it with `mtd -r write /tmp/<file> firmware`.
+An upgrade from an installed OpenWrt is not affected.
 
 ## Extra notes
 

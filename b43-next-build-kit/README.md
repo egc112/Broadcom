@@ -6,7 +6,7 @@ is b43 with its own copies of bcma and ssb, in one module that loads next to the
 (HT-PHY, the 2.4 GHz radio of the R6400) and the BCM4360 (AC-PHY, both radios of the EA6900 and the R7000, and the 5 GHz
 radio of the R6400).
 
-Changes on 2026-12-29: new `2-B43-8`, an image for the Netgear R6700 v3 (an R6400 v2 with another board ID) and the ASUS
+Changes on 2026-12-29: new `2-B43-8`, an image for the Netgear R6700 v3 (an R6400 v2 with another board ID and name) and the ASUS
 RT-AC1900P listed on the RT-AC68U image; the `diffconfig` selects the R6700 v3. A user of each router has the image running.
 The rest of the kit is unchanged and applies to OpenWrt main adf5df1988 (2026-12-29) too.
 
@@ -116,7 +116,7 @@ R6400 patch series in [b43-80211n](https://github.com/egc112/Broadcom/tree/37075
 | `patches/2-B43-5-vht-2.4ghz-openwrt-27148.patch` | [openwrt/openwrt#27148](https://github.com/openwrt/openwrt/pull/27148) at 0db2e3a601, unchanged except for its LuCI part: VHT (256-QAM) on 2.4 GHz in mac80211 for drivers that opt in, in hostapd's configuration (`htmode` `VHT20`/`VHT40` on a 2.4 GHz radio), in iwinfo, and the opt-in for ath10k, ath10k-ct, ath11k, ath12k and mt76 (MT7615, MT7915/MT7986, MT7921, MT7925, MT7996) |
 | `patches/2-B43-6-b43-next-vendor-qam256.patch` | b43-next opts in to #27148 when it is loaded with `vht2g=1` (package patch `100-vht2g-vendor-qam256.patch`); needs `2-B43-5` |
 | `patches/2-B43-7-b43-next-airtime-once-per-interrupt.patch` | b43-next registers the airtime of #167 once per interrupt instead of for every frame, see [b43-next#175](https://github.com/aleferri/b43-next/issues/175) (package patch `110-airtime-register-once-per-interrupt.patch`); goes away when b43-next has its own fix |
-| `patches/2-B43-8-rt-ac1900p-and-r6700-v3.patch` | the image `netgear_r6700-v3` (the R6400 v2's device tree and packages, board ID `U12H332T77_NETGEAR`), sysupgrade accepts that board ID on an R6400 v2 and R6700 v3, and the RT-AC1900P as another name of the RT-AC68U image; needs `2-B43-1`, goes away when both are in OpenWrt main |
+| `patches/2-B43-8-rt-ac1900p-and-r6700-v3.patch` | the image `netgear_r6700-v3` (the R6400 v2's device tree with its own name, board ID `U12H332T77_NETGEAR`, kernel patch `328-ARM-dts-BCM5301X-add-Netgear-R6700-v3.patch`), and the RT-AC1900P as another name of the RT-AC68U image; needs `2-B43-1`, goes away when both are in OpenWrt main |
 | `luci/2-B43-5-luci-vht-2.4ghz-openwrt-27148.patch` | optional, #27148's LuCI part: LuCI offers "20 MHz QAM-256" and "40 MHz QAM-256" in 802.11n mode on 2.4 GHz. A patch for the LuCI feed, so it goes in after `./scripts/feeds update -a` (see Build); `apply.sh` does not apply it |
 | `diffconfig` | R6400 v1 and v2, the R6700 v3, the R7000 and the EA6900 in one multi-profile build; kmod-b43-next, LuCI, iperf3, iw-full |
 | `apply.sh` | applies the patches to an OpenWrt tree and adds the diffconfig to its `.config` |

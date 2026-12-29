@@ -1,24 +1,46 @@
-ASUS RT-AC1900P listed on the RT-AC68U image, and an image for the Netgear R6700 v3 (an R6400 v2 with board ID
-U12H332T77_NETGEAR). Leaves the kit when both are in OpenWrt main. Needs 2-B43-1 (B43_NEXT_HT).
+ASUS RT-AC1900P listed on the RT-AC68U image, and the Netgear R6700 v3 (an R6400 v2 with board ID U12H332T77_NETGEAR)
+with its own image and name. Leaves the kit when both are in OpenWrt main. Needs 2-B43-1 (B43_NEXT_HT).
 
+diff --git a/target/linux/bcm53xx/base-files/etc/board.d/01_leds b/target/linux/bcm53xx/base-files/etc/board.d/01_leds
+index af631ceed9..71db8755ba 100644
+--- a/target/linux/bcm53xx/base-files/etc/board.d/01_leds
++++ b/target/linux/bcm53xx/base-files/etc/board.d/01_leds
+@@ -20,7 +20,8 @@ meraki,mx65)
+ 	ucidef_set_led_netdev "wan2" "WAN Port 2" "green:activity-3" "wan2"
+ 	;;
+ netgear,r6400-v1|\
+-netgear,r6400-v2)
++netgear,r6400-v2|\
++netgear,r6700-v3)
+ 	ucidef_set_led_netdev "wan" "WAN" "white:wan" "wan" "link"
+ 	ucidef_set_led_netdev "wlan2g" "WLAN 2.4 GHz" "white:wlan-2ghz" "phy0-ap0"
+ 	ucidef_set_led_netdev "wlan5g" "WLAN 5 GHz" "white:wlan-5ghz" "phy1-ap0"
+diff --git a/target/linux/bcm53xx/base-files/etc/board.d/02_network b/target/linux/bcm53xx/base-files/etc/board.d/02_network
+index 938a461a8b..0b5ce1e3b3 100644
+--- a/target/linux/bcm53xx/base-files/etc/board.d/02_network
++++ b/target/linux/bcm53xx/base-files/etc/board.d/02_network
+@@ -78,6 +78,7 @@ bcm53xx_setup_macs()
+ 	netgear,r6300-v2|\
+ 	netgear,r6400-v1|\
+ 	netgear,r6400-v2|\
++	netgear,r6700-v3|\
+ 	netgear,r7000|\
+ 	smartrg,sr400ac|\
+ 	tenda,ac9)
 diff --git a/target/linux/bcm53xx/base-files/lib/upgrade/platform.sh b/target/linux/bcm53xx/base-files/lib/upgrade/platform.sh
-index ec51682c29..e4ffd2b6f7 100644
+index ec51682c29..de1875a7df 100644
 --- a/target/linux/bcm53xx/base-files/lib/upgrade/platform.sh
 +++ b/target/linux/bcm53xx/base-files/lib/upgrade/platform.sh
-@@ -55,9 +55,9 @@ platform_expected_image() {
- 		"netgear,r6300-v2")	echo "chk U12H240T00_NETGEAR"; return;;
- 		"netgear,r6400-v1")	echo "chk U12H332T00_NETGEAR"; return;;
- 		"netgear,r6400-v2")
--			# T20 and the OTP variant T30 are the same board
-+			# T20, the OTP variant T30 and the R6700 v3 (T77) are the same board
- 			case "$BCM53XX_FW_BOARD_ID" in
--			U12H332T20_NETGEAR|U12H332T30_NETGEAR) echo "chk $BCM53XX_FW_BOARD_ID";;
-+			U12H332T20_NETGEAR|U12H332T30_NETGEAR|U12H332T77_NETGEAR) echo "chk $BCM53XX_FW_BOARD_ID";;
+@@ -61,6 +61,7 @@ platform_expected_image() {
  			*) echo "chk U12H332T20_NETGEAR";;
  			esac
  			return;;
++		"netgear,r6700-v3")	echo "chk U12H332T77_NETGEAR"; return;;
+ 		"netgear,r7000")	echo "chk U12H270T00_NETGEAR"; return;;
+ 		"netgear,r7900")	echo "chk U12H315T30_NETGEAR"; return;;
+ 		"netgear,r8000")	echo "chk U12H315T00_NETGEAR"; return;;
 diff --git a/target/linux/bcm53xx/image/Makefile b/target/linux/bcm53xx/image/Makefile
-index 3638b684f4..fa52632503 100644
+index 3638b684f4..9db25fb412 100644
 --- a/target/linux/bcm53xx/image/Makefile
 +++ b/target/linux/bcm53xx/image/Makefile
 @@ -212,6 +212,8 @@ define Device/asus_rt-ac68u
@@ -30,7 +52,7 @@ index 3638b684f4..fa52632503 100644
    DEVICE_PACKAGES := $(B43_NEXT) $(USB3_PACKAGES)
    ASUS_PRODUCTID := RT-AC68U
  endef
-@@ -547,6 +549,17 @@ define Device/netgear_r6400-v2-otp
+@@ -547,6 +549,15 @@ define Device/netgear_r6400-v2-otp
  endef
  TARGET_DEVICES += netgear_r6400-v2-otp
  
@@ -38,8 +60,6 @@ index 3638b684f4..fa52632503 100644
 +  DEVICE_MODEL := R6700
 +  DEVICE_VARIANT := v3
 +  DEVICE_PACKAGES := $(B43_NEXT_HT) $(USB3_PACKAGES)
-+  DEVICE_DTS := bcm47094-netgear-r6400-v2
-+  SUPPORTED_DEVICES := netgear,r6400-v2
 +  $(Device/netgear)
 +  NETGEAR_BOARD_ID := U12H332T77_NETGEAR
 +endef
@@ -48,3 +68,47 @@ index 3638b684f4..fa52632503 100644
  define Device/netgear_r7000
    DEVICE_MODEL := R7000
    DEVICE_PACKAGES := $(B43_NEXT) $(USB3_PACKAGES)
+diff --git a/target/linux/bcm53xx/patches-6.18/328-ARM-dts-BCM5301X-add-Netgear-R6700-v3.patch b/target/linux/bcm53xx/patches-6.18/328-ARM-dts-BCM5301X-add-Netgear-R6700-v3.patch
+new file mode 100644
+index 0000000000..5719502eb8
+--- /dev/null
++++ b/target/linux/bcm53xx/patches-6.18/328-ARM-dts-BCM5301X-add-Netgear-R6700-v3.patch
+@@ -0,0 +1,38 @@
++From: Erik Conijn <egc112@msn.com>
++Date: Tue, 29 Dec 2026 10:20:00 +0100
++Subject: [PATCH] ARM: dts: BCM5301X: add Netgear R6700 v3
++
++The R6700 v3 is the R6400 v2 with another board ID: the same bcma chip
++53030 (BCM47094), package 0x02, BCM53011 switch, GPIOs and radios. Reuse
++the R6400 v2 DTS and change only the name.
++
++Assisted-by: Claude:claude-opus-5-6
++Signed-off-by: Erik Conijn <egc112@msn.com>
++---
++--- /dev/null
+++++ b/arch/arm/boot/dts/broadcom/bcm47094-netgear-r6700-v3.dts
++@@ -0,0 +1,14 @@
+++// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
+++/*
+++ * DTS for Netgear R6700 V3
+++ *
+++ * Same board as the R6400 V2, with another board ID in the factory
+++ * image: U12H332T77_NETGEAR.
+++ */
+++
+++#include "bcm47094-netgear-r6400-v2.dts"
+++
+++/ {
+++	compatible = "netgear,r6700-v3", "brcm,bcm47094", "brcm,bcm4708";
+++	model = "Netgear R6700 V3";
+++};
++--- a/arch/arm/boot/dts/broadcom/Makefile
+++++ b/arch/arm/boot/dts/broadcom/Makefile
++@@ -90,6 +90,7 @@ dtb-$(CONFIG_ARCH_BCM_5301X) += \
++ 	bcm47094-luxul-xwr-3100.dtb \
++ 	bcm47094-luxul-xwr-3150-v1.dtb \
++ 	bcm47094-netgear-r6400-v2.dtb \
+++	bcm47094-netgear-r6700-v3.dtb \
++ 	bcm47094-netgear-r8500.dtb \
++ 	bcm47094-phicomm-k3.dtb \
++ 	bcm53015-meraki-mr26.dtb \

@@ -56,8 +56,8 @@ WAN port, USB, the LEDs and the long-term stability. The R6700 **v1** is a diffe
 
 The **EA6700** (BCM4708 with two cores at 800 MHz, 256 MB RAM, 128 MB flash, BCM4331 and BCM4360 radios) is not in OpenWrt.
 The [b43-next kit](b43-next-build-kit/) builds an image for it since 2026-12-29. A user runs it (2026-12-29) on a router with
-the Asus-style XVortex CFE: it starts, the LAN works and both radios are found. Not reported yet: the Wi-Fi speed and range,
-the WAN port, USB, the LED and buttons, and the long-term stability.
+the Asus-style XVortex CFE: it starts, the LAN ports have the right numbers, the logo LED and the Reset button work, and so
+does WPA3. Not reported yet: the Wi-Fi speed and range, the WAN port, USB, the WPS button and the long-term stability.
 
 Upload `linksys_ea6700-squashfs.trx` **directly on the CFE's recovery page**. Do not install the `initramfs.trx` first: with
 that step in between, this router was not reachable afterwards, twice. The image is for flash with 8-bit ECC; with FreshTomato

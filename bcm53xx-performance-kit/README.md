@@ -182,6 +182,38 @@ frames unacknowledged.
 
 ### Which layout for which use
 
+**In short,** with the layouts of the tables below (A is what the kit sets):
+
+| Router | Advice |
+|---|---|
+| R7000 | keep A |
+| R6400 v1 and v2 | keep A for the highest speed; choose D if 2.4 GHz downloads matter while the 5 GHz radio is busy |
+| EA6900 and the others | not measured; keep A, and try D if 2.4 GHz downloads stall while the 5 GHz radio is busy |
+
+D is set as in [Another layout by hand](#another-layout-by-hand).
+
+Measured on 2026-12-30 with the same clients and the same test on three routers: 5 GHz ch 36 VHT80 and 2.4 GHz ch 11 HT40,
+a three-stream client on each, TCP to and from a LAN host. The R7000 and the R6400 v2 ran OpenWrt main r39914 with b43-next
+4c9782cf, the R6400 v1 OpenWrt main r39755 with b43-next of a day earlier, all with the airtime patch and receiving
+without a copy. Mbit/s as 5 GHz + 2.4 GHz = total, the average of six runs (downloading) or three runs (uploading) of 20 s:
+
+| | A: `eth2` + 2.4 GHz on core 1, 5 GHz on core 0 (`3-FA-8`) | D: `eth2` alone on core 1, both radios on core 0 | B: `eth2` + 5 GHz on core 0, 2.4 GHz on core 1 |
+|---|---|---|---|
+| R7000, both radios downloading | **434 + 57 = 491** | 381 + 96 = 478 | 304 + 147 = 450 |
+| R6400 v2, both radios downloading | **358 + 19 = 377** | 288 + 76 = 364 | 169 + 173 = 343 |
+| R6400 v1, both radios downloading | **351 + 5 = 356** | 294 + 37 = 331 | 188 + 125 = 313 |
+| R7000, both radios uploading | **496 + 213 = 709** | 482 + 126 = 608 | 309 + 242 = 551 |
+| R6400 v2, both radios uploading | **388 + 174 = 562** | 332 + 133 = 465 | 233 + 244 = 477 |
+| R6400 v1, both radios uploading | **343 + 155 = 498** | 283 + 136 = 420 | 207 + 270 = 477 |
+
+- A gives the highest total on all three.
+- On the R6400 v1 in A, the 2.4 GHz download stayed below 10 Mbit/s for nearly the whole run. In another series on the same
+  day it got 17 to 28 Mbit/s. On the v2 and the R7000 it never fell below 10 Mbit/s for a whole second.
+- The processor speed alone does not explain the difference: the R7000 and the R6400 v2 both run at 1000 MHz, the R6400 v1 at
+  800 MHz. The memory runs at 800 MHz on the R7000 and at 533 MHz on both R6400s, which may be the reason; that is not proven.
+
+The rest of this section has older and more detailed measurements, with other traffic, on the R6400 v2 and v1.
+
 Whatever shares a core with `eth2` gets what `eth2` leaves over, and under full load that is little. With two cores
 and three busy interrupts one of the radios has to share, so there is no layout that is best for everything. Measured
 on the R6400 v2 (2026-12-24, b43-next, 5 GHz ch 149 VHT80 with a three-stream client, 2.4 GHz ch 11 HT20, software +

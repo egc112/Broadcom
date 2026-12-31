@@ -60,9 +60,9 @@ WAN port, the buttons, the Wi-Fi speed and the long-term stability.
 ## Linksys EA6700
 
 The **EA6700** (BCM4708 with two cores at 800 MHz, 256 MB RAM, 128 MB flash, BCM4331 and BCM4360 radios) is not in OpenWrt.
-The [b43-next kit](b43-next-build-kit/) builds an image for it since 2026-12-29. A user runs it (2026-12-29) on a router with
-the Asus-style XVortex CFE: it starts, the LAN ports have the right numbers, the logo LED and the Reset button work, and so
-does WPA3. Not reported yet: the Wi-Fi speed and range, the WAN port, USB, the WPS button and the long-term stability.
+The [b43-next kit](b43-next-build-kit/) builds an image for it since 2026-12-29. A user runs it on a router with the
+Asus-style XVortex CFE: the WAN port, the LAN ports (with the right numbers), both USB ports, the logo LED, the Reset and
+WPS buttons and WPA3 work (2026-12-31). Not reported yet: the Wi-Fi speed and range and the long-term stability.
 
 Upload `linksys_ea6700-squashfs.trx` **directly on the CFE's recovery page**. Do not install the `initramfs.trx` first: with
 that step in between, this router was not reachable afterwards, twice. The image is for flash with 8-bit ECC; with FreshTomato

@@ -22,15 +22,15 @@ the **RT-AC1900P**. I don't have any of them, so the image is untested by me.
 **RT-AC1900P** (two cores at 1.4 GHz, 256 MB RAM, 128 MB flash, two BCM4360 radios): a user runs the `squashfs.trx` image
 of the 23 December release on it, installed from the ASUS mini CFE web page (2026-12-29). Both radios work with b43-next,
 at about the same speed as with DD-WRT and FreshTomato according to the user, and the WAN port and a LAN port link at
-1 Gbit/s. Not reported yet: the LAN port numbers, USB 3, the LEDs and the buttons. OpenWrt shows the router as "Asus
-RT-AC68U (BCM4708)". Upload `squashfs.trx` directly: the CFE did not accept the `initramfs.trx` image. Coming from DD-WRT,
+1 Gbit/s. USB 3.0 and the LEDs work too (2026-12-31). Not reported yet: the LAN port numbers and the buttons. OpenWrt
+shows the router as "Asus RT-AC68U (BCM4708)". Upload `squashfs.trx` directly: the CFE did not accept the `initramfs.trx` image. Coming from DD-WRT,
 clear the NVRAM on the CFE's page, because its Wi-Fi power values stay there otherwise.
 
 The image's device tree is written for the BCM4708, but it also runs on units with the newer chips: an RT-AC66U B1 with
 a BCM47094 runs it ([#1](https://github.com/egc112/Broadcom/issues/1)), and flatstik tests b43-next on both of its radios
 ([aleferri/b43-next#99](https://github.com/aleferri/b43-next/pull/99)). The kernel's own
 BCM4709 and BCM47094 device trees differ from the BCM4708 one in the serial console's clock and, on the BCM47094, in the
-USB 3 PHY, so on such a unit the serial console and USB 3 may not work right.
+USB 3 PHY, so on such a unit the serial console and USB 3 may not work right. On the RT-AC1900P above, USB 3.0 does work.
 
 Other variants, such as the RT-AC68P and the other RT-AC68U hardware revisions, are not in OpenWrt's
 list. Those with a BCM4708, BCM4709 or BCM47094 and two BCM4360 radios are the same kind of hardware and will probably

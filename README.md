@@ -52,7 +52,9 @@ router as "Netgear R6400 V2"; images from the kit now show "Netgear R6700 V3". A
 update page (2026-12-29): the LAN ports have the right numbers and both radios work with b43-next. Not reported yet: the
 WAN port, USB, the LEDs and the long-term stability. The R6700 **v1** is a different router,
 the R7000 without its USB 2 port: the kit has a **test image** for it since 2026-12-31, `netgear_r6700-v1-squashfs.chk` (board ID
-`U12H270T10_NETGEAR`), which nobody has reported on yet.
+`U12H270T10_NETGEAR`). A user installed it from the stock firmware's update page (2026-12-31): it starts, both radios come up and
+a USB stick is recognised. OpenWrt shows the router as an R7000. Not confirmed yet: the WAN port, USB 3.0 speed, the LAN port
+numbers, the LEDs and the buttons.
 
 ## Linksys EA6700
 

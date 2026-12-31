@@ -6,6 +6,14 @@ is b43 with its own copies of bcma and ssb, in one module that loads next to the
 (HT-PHY, the 2.4 GHz radio of the R6400) and the BCM4360 (AC-PHY, both radios of the EA6900 and the R7000, and the 5 GHz
 radio of the R6400).
 
+Second update of 2026-12-31: `2-B43-1` pins b43-next main 3eb7ebcb (2026-12-31), which has our airtime fix itself
+([#201](https://github.com/aleferri/b43-next/pull/201)), so `2-B43-7` is gone. The only other change in b43-next is access
+point mode for the BCM43602 ([#211](https://github.com/aleferri/b43-next/pull/211)), a chip none of these routers has. So for
+these routers the driver is the same as in the `firmware-31-december` images. The kit exactly as those images were built is
+under the tag [firmware-31-december](https://github.com/egc112/Broadcom/tree/firmware-31-december/b43-next-build-kit). An
+OpenWrt tree that has the earlier kit in it needs a clean `package/kernel/b43-next` first. The kit applies to OpenWrt main
+835a6ef373 and 1af454c3f5 (both 2026-12-31).
+
 Changes on 2026-12-31, the kit of the `firmware-31-december` images: `2-B43-1` pins b43-next main 06e67e52
 (2026-12-30). Since the previous version that adds: on the AC-PHY, a download keeps more speed while the same station uploads
 ([#170](https://github.com/aleferri/b43-next/pull/170)); on the BCM4360, CCK frames are received again at 40 MHz on 2.4 GHz
@@ -123,12 +131,11 @@ R6400 patch series in [b43-80211n](https://github.com/egc112/Broadcom/tree/37075
 
 | File | What |
 |---|---|
-| `patches/2-B43-1-b43-next-openwrt-26717.patch` | [openwrt/openwrt#26717](https://github.com/openwrt/openwrt/pull/26717) at 23a3070b36: the `kmod-b43-next` package, with b43-next pinned at main 06e67e52 of 2026-12-30 (the pin of the current #26717 too; its later fixes to the SPROM patches are not in this version), its device lines (see [Which firmware each radio needs](#which-firmware-each-radio-needs)), and its firmware 784.2 in one package per PHY type (`b43-firmware-784-ac`, `-ht`, `-n`, `-lp`, `-g`, `-lcn`); kmod-b43 keeps `b43-firmware` (5.100.138). Its kernel patches: `806` (the BCM4352/BCM4360 family in bcma and ssb), `807` (only FORCEHT cleared for the dynamic clock mode) and `808` (the 2.4 GHz RX gain errors `rxgainerr2ga0..2` read as signed values, as Broadcom's driver does, instead of failing on `-1` or `0x420d` at boot). With [openwrt/openwrt#26255](https://github.com/openwrt/openwrt/pull/26255) at c6749e76c9, which #26717 depends on: it passes `CONFLICTS` to apk, so apk does not install kmod-b43 next to kmod-b43-next |
+| `patches/2-B43-1-b43-next-openwrt-26717.patch` | [openwrt/openwrt#26717](https://github.com/openwrt/openwrt/pull/26717) at 23a3070b36: the `kmod-b43-next` package, with b43-next pinned at main 3eb7ebcb of 2026-12-31 (#26717 itself pins 06e67e52 of 2026-12-30 now; its later fixes to the SPROM patches are not in this version), its device lines (see [Which firmware each radio needs](#which-firmware-each-radio-needs)), and its firmware 784.2 in one package per PHY type (`b43-firmware-784-ac`, `-ht`, `-n`, `-lp`, `-g`, `-lcn`); kmod-b43 keeps `b43-firmware` (5.100.138). Its kernel patches: `806` (the BCM4352/BCM4360 family in bcma and ssb), `807` (only FORCEHT cleared for the dynamic clock mode) and `808` (the 2.4 GHz RX gain errors `rxgainerr2ga0..2` read as signed values, as Broadcom's driver does, instead of failing on `-1` or `0x420d` at boot). With [openwrt/openwrt#26255](https://github.com/openwrt/openwrt/pull/26255) at c6749e76c9, which #26717 depends on: it passes `CONFLICTS` to apk, so apk does not install kmod-b43 next to kmod-b43-next |
 | `patches/2-B43-4-R7000-LEDs.patch` | the R7000 LEDs: the Internet LED (GPIO 9 white, GPIO 8 amber) with the switch LED programming that lights it, as for the R6400 (kernel patch `386-ARM-dts-BCM5301X-R7000-add-the-Internet-LED.patch`), `01_leds` triggers for the Internet, 2.4 GHz, 5 GHz and USB LEDs, which had none, and since 2026-12-25 the USB ports of the USB LEDs in the device tree (`387-ARM-dts-BCM5301X-R7000-add-the-USB-LED-trigger-sources.patch`), which ends the "Failed to get trigger sources" messages |
 | `patches/2-B43-5-vht-2.4ghz-openwrt-27148.patch` | [openwrt/openwrt#27148](https://github.com/openwrt/openwrt/pull/27148) at 0db2e3a601, unchanged except for its LuCI part: VHT (256-QAM) on 2.4 GHz in mac80211 for drivers that opt in, in hostapd's configuration (`htmode` `VHT20`/`VHT40` on a 2.4 GHz radio), in iwinfo, and the opt-in for ath10k, ath10k-ct, ath11k, ath12k and mt76 (MT7615, MT7915/MT7986, MT7921, MT7925, MT7996) |
 | `patches/2-B43-6-b43-next-vendor-qam256.patch` | b43-next opts in to #27148 when it is loaded with `vht2g=1` (package patch `100-vht2g-vendor-qam256.patch`); needs `2-B43-5` |
-| `patches/2-B43-7-b43-next-airtime-once-per-interrupt.patch` | b43-next registers the airtime of #167 once per interrupt instead of for every frame, see [b43-next#175](https://github.com/aleferri/b43-next/issues/175) (package patch `110-airtime-register-once-per-interrupt.patch`); goes away when b43-next has [#201](https://github.com/aleferri/b43-next/pull/201) |
-| `patches/2-B43-7b-b43-next-receive-without-a-copy.patch` | b43-next receives into buffers that it passes on as they are, instead of copying each frame (package patch `120-receive-without-a-copy.patch`, module parameter `rx_zerocopy`, on by default), see [Receiving without a copy](#receiving-without-a-copy-rx_zerocopy); needs `2-B43-7`, goes away when b43-next has [#204](https://github.com/aleferri/b43-next/pull/204) |
+| `patches/2-B43-7b-b43-next-receive-without-a-copy.patch` | b43-next receives into buffers that it passes on as they are, instead of copying each frame (package patch `120-receive-without-a-copy.patch`, module parameter `rx_zerocopy`, on by default), see [Receiving without a copy](#receiving-without-a-copy-rx_zerocopy); goes away when b43-next has [#204](https://github.com/aleferri/b43-next/pull/204) |
 | `patches/2-B43-7c-mac80211-count-amsdu-memory.patch` | mac80211 counts the memory of both frames when it joins two into an A-MSDU, so a Wi-Fi queue stays within its limit (mac80211 patch `390-mac80211-count-the-memory-of-A-MSDU-subframes.patch`), see [Running out of memory](#running-out-of-memory). It works for every driver that uses the queues of mac80211. Goes away when OpenWrt's mac80211 has wireless-next f2a11caf5efe, which builds the A-MSDUs in another place |
 | `patches/2-B43-8-rt-ac1900p-and-r6700-v3.patch` | the image `netgear_r6700-v3` (the R6400 v2's device tree with its own name, board ID `U12H332T77_NETGEAR`, kernel patch `328-ARM-dts-BCM5301X-add-Netgear-R6700-v3.patch`), and the RT-AC1900P as another name of the RT-AC68U image; needs `2-B43-1`, goes away when both are in OpenWrt main |
 | `patches/2-B43-9-ea6700.patch` | the image `linksys_ea6700`: device tree (kernel patch `388-ARM-dts-BCM5301X-add-Linksys-EA6700.patch`), MAC addresses, the logo LED, and clearing the CFE's `partialboots` counter as on the EA6900; needs `2-B43-1` |
@@ -223,7 +230,7 @@ Clients: an OpenWrt router with an MT7915/MT7986 (e.g. the GL.iNet MT6000), MT79
   `PKG_MIRROR_HASH`; since 2026-12-19 main 3e9ce8f8d6, for the stale-cookie fix (#135); since 2026-12-20 main
   0d5689feb3, for the AC restart after an out-of-order TX status (#137). Since 2026-12-23 #26717 pins main
   ed3ac374cb itself (with #164), and the kit takes it unchanged again; since 2026-12-25 #26717 pins 78c3cfd. Since
-  2026-12-31 the kit pins main 06e67e52, as the current #26717 does.
+  2026-12-31 the kit pins its own again: first 06e67e52, which #26717 now pins too, then 3eb7ebcb, for the airtime fix (#201).
 - **No device patch of its own since 2026-12-19.** #26717 has the device lines for all its boards, the R7000
   included, so the kit no longer carries them. The kit's earlier wpad change (the wpad a target default package)
   went with them: OpenWrt's own per-device packages field does the same for whoever wants another wpad.
@@ -238,6 +245,10 @@ Clients: an OpenWrt router with an MT7915/MT7986 (e.g. the GL.iNet MT6000), MT79
   kit, which builds all devices.
 
 ## Tested
+
+2026-12-31, second update, b43-next main 3eb7ebcb without `2-B43-7`: compared with the source of the driver in the
+`firmware-31-december` images, only the code of #211 differs. The module compiles without warnings. The
+`PKG_MIRROR_HASH` is calculated from the source as OpenWrt does it. Not run on a router yet.
 
 2026-12-31, #26717 23a3070b36 with b43-next main 06e67e52 on OpenWrt main 835a6ef373 (Linux 6.18.71): the kit applies with
 the FA kit without fuzz or offsets. Built for all routers of the `firmware-31-december` release and flashed on the R7000
@@ -730,7 +741,6 @@ killed, because with such a list it is the largest one.
 | `2-B43-4` | Erik Conijn | the R6400 switch LED patch in OpenWrt (319); the Internet LED GPIO from DD-WRT's `ledconfig.c` |
 | `2-B43-5` and its LuCI part | Shine- (openwrt/openwrt#27148); the mac80211, iwinfo and ath patches by Christian Marangi (Ansuel), from openwrt/openwrt#12904; the mt76 opt-in by DENG Qingfang and rany | openwrt/openwrt#27148 at 0db2e3a601 |
 | `2-B43-6` | Erik Conijn | b43-next's `vht2g` parameter (aleferri/b43-next#65) |
-| `2-B43-7` | Erik Conijn | for aleferri/b43-next#167, reported as aleferri/b43-next#175; aleferri/b43-next#201 |
 | `2-B43-7b` | Erik Conijn | aleferri/b43-next#204, for aleferri/b43-next#144 |
 | `2-B43-7c` | Erik Conijn | mac80211's `ieee80211_amsdu_aggregate()`; the check for a socket as in the kernel's `pskb_expand_head()` |
 | `2-B43-9b` | Erik Conijn | OpenWrt's R7000 device; the board ID from Netgear's own R6700 v1 firmware file |

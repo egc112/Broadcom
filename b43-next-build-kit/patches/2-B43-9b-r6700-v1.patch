@@ -1,14 +1,44 @@
+The Netgear R6700 v1 (an R7000 with board ID U12H270T10_NETGEAR, openwrt/openwrt#28192) with its own image and name. An R6700 v1 that runs the
+test image of 2026-12-31 shows up as an R7000: platform.sh accepts the new image there too. Leaves the kit when the board
+is in OpenWrt main. Needs 2-B43-4 (01_leds) and 2-B43-8.
+
+diff --git a/target/linux/bcm53xx/base-files/etc/board.d/01_leds b/target/linux/bcm53xx/base-files/etc/board.d/01_leds
+index 3b4e686..9844e2e 100644
+--- a/target/linux/bcm53xx/base-files/etc/board.d/01_leds
++++ b/target/linux/bcm53xx/base-files/etc/board.d/01_leds
+@@ -29,6 +29,7 @@ netgear,r6700-v3)
+ 	ucidef_set_led_usbport "usb1" "USB 1" "white:usb-1" "usb1-port1" "usb2-port1" "usb3-port1"
+ 	ucidef_set_led_usbport "usb2" "USB 2" "white:usb-2" "usb1-port2" "usb2-port2"
+ 	;;
++netgear,r6700-v1|\
+ netgear,r7000)
+ 	ucidef_set_led_netdev "wan" "WAN" "bcm53xx:white:wan" "wan" "link"
+ 	ucidef_set_led_netdev "wlan2g" "WLAN 2.4 GHz" "bcm53xx:white:2ghz" "phy0-ap0"
+diff --git a/target/linux/bcm53xx/base-files/etc/board.d/02_network b/target/linux/bcm53xx/base-files/etc/board.d/02_network
+index 5f52606..9a1d837 100644
+--- a/target/linux/bcm53xx/base-files/etc/board.d/02_network
++++ b/target/linux/bcm53xx/base-files/etc/board.d/02_network
+@@ -80,6 +80,7 @@ bcm53xx_setup_macs()
+ 	netgear,r6300-v2|\
+ 	netgear,r6400-v1|\
+ 	netgear,r6400-v2|\
++	netgear,r6700-v1|\
+ 	netgear,r6700-v3|\
+ 	netgear,r7000|\
+ 	smartrg,sr400ac|\
 diff --git a/target/linux/bcm53xx/base-files/lib/upgrade/platform.sh b/target/linux/bcm53xx/base-files/lib/upgrade/platform.sh
-index de1875a..9e8ea5d 100644
+index de1875a..5af2722 100644
 --- a/target/linux/bcm53xx/base-files/lib/upgrade/platform.sh
 +++ b/target/linux/bcm53xx/base-files/lib/upgrade/platform.sh
-@@ -62,7 +62,13 @@ platform_expected_image() {
+@@ -61,8 +61,15 @@ platform_expected_image() {
+ 			*) echo "chk U12H332T20_NETGEAR";;
  			esac
  			return;;
++		"netgear,r6700-v1")	echo "chk U12H270T10_NETGEAR"; return;;
  		"netgear,r6700-v3")	echo "chk U12H332T77_NETGEAR"; return;;
 -		"netgear,r7000")	echo "chk U12H270T00_NETGEAR"; return;;
 +		"netgear,r7000")
-+			# The R6700 v1 (T10) is the same board without the USB 2 port
++			# An R6700 v1 with the first test image (2026-12-31) shows up as an R7000
 +			case "$BCM53XX_FW_BOARD_ID" in
 +			U12H270T00_NETGEAR|U12H270T10_NETGEAR) echo "chk $BCM53XX_FW_BOARD_ID";;
 +			*) echo "chk U12H270T00_NETGEAR";;
@@ -18,24 +48,72 @@ index de1875a..9e8ea5d 100644
  		"netgear,r8000")	echo "chk U12H315T00_NETGEAR"; return;;
  		"netgear,r8500")	echo "chk U12H334T00_NETGEAR"; return;;
 diff --git a/target/linux/bcm53xx/image/Makefile b/target/linux/bcm53xx/image/Makefile
-index 7fe91b5..06e6cda 100644
+index 77d5e54..59a2d54 100644
 --- a/target/linux/bcm53xx/image/Makefile
 +++ b/target/linux/bcm53xx/image/Makefile
-@@ -565,6 +565,17 @@ define Device/netgear_r6700-v3
+@@ -562,6 +562,15 @@ define Device/netgear_r6400-v2-otp
  endef
- TARGET_DEVICES += netgear_r6700-v3
+ TARGET_DEVICES += netgear_r6400-v2-otp
  
 +define Device/netgear_r6700-v1
 +  DEVICE_MODEL := R6700
 +  DEVICE_VARIANT := v1
 +  DEVICE_PACKAGES := $(B43_NEXT) $(USB3_PACKAGES)
-+  DEVICE_DTS := bcm4709-netgear-r7000
-+  SUPPORTED_DEVICES := netgear,r7000
 +  $(Device/netgear)
 +  NETGEAR_BOARD_ID := U12H270T10_NETGEAR
 +endef
 +TARGET_DEVICES += netgear_r6700-v1
 +
- define Device/netgear_r7000
-   DEVICE_MODEL := R7000
-   DEVICE_PACKAGES := $(B43_NEXT) $(USB3_PACKAGES)
+ define Device/netgear_r6700-v3
+   DEVICE_MODEL := R6700
+   DEVICE_VARIANT := v3
+diff --git a/target/linux/bcm53xx/patches-6.18/334-ARM-dts-BCM5301X-add-Netgear-R6700-v1.patch b/target/linux/bcm53xx/patches-6.18/334-ARM-dts-BCM5301X-add-Netgear-R6700-v1.patch
+new file mode 100644
+index 0000000..dd188f7
+--- /dev/null
++++ b/target/linux/bcm53xx/patches-6.18/334-ARM-dts-BCM5301X-add-Netgear-R6700-v1.patch
+@@ -0,0 +1,44 @@
++From e69293660499efbcdd25702a91400ede81514449 Mon Sep 17 00:00:00 2001
++From: Erik Conijn <egc112@msn.com>
++Date: Thu, 31 Dec 2026 20:31:02 +0100
++Subject: [PATCH] ARM: dts: BCM5301X: add Netgear R6700 v1
++
++The R6700 v1 is the R7000 with another board ID: the same BCM4709 at
++1 GHz, switch, GPIOs and radios. Reuse the R7000 DTS and change only the
++name.
++
++Assisted-by: Claude:claude-opus-5-6
++Signed-off-by: Erik Conijn <egc112@msn.com>
++---
++ arch/arm/boot/dts/broadcom/Makefile                |  1 +
++ .../boot/dts/broadcom/bcm4709-netgear-r6700-v1.dts | 14 ++++++++++++++
++ 2 files changed, 15 insertions(+)
++ create mode 100644 arch/arm/boot/dts/broadcom/bcm4709-netgear-r6700-v1.dts
++
++--- a/arch/arm/boot/dts/broadcom/Makefile
+++++ b/arch/arm/boot/dts/broadcom/Makefile
++@@ -74,6 +74,7 @@ dtb-$(CONFIG_ARCH_BCM_5301X) += \
++ 	bcm4709-asus-rt-ac87u.dtb \
++ 	bcm4709-buffalo-wxr-1900dhp.dtb \
++ 	bcm4709-linksys-ea9200.dtb \
+++	bcm4709-netgear-r6700-v1.dtb \
++ 	bcm4709-netgear-r7000.dtb \
++ 	bcm4709-netgear-r7900.dtb \
++ 	bcm4709-netgear-r8000.dtb \
++--- /dev/null
+++++ b/arch/arm/boot/dts/broadcom/bcm4709-netgear-r6700-v1.dts
++@@ -0,0 +1,14 @@
+++// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
+++/*
+++ * DTS for Netgear R6700 V1
+++ *
+++ * Same board as the R7000, with another board ID in the factory image:
+++ * U12H270T10_NETGEAR.
+++ */
+++
+++#include "bcm4709-netgear-r7000.dts"
+++
+++/ {
+++	compatible = "netgear,r6700-v1", "brcm,bcm4709", "brcm,bcm4708";
+++	model = "Netgear R6700 V1";
+++};

@@ -15,7 +15,7 @@ new file mode 100644
 +R7000, both radios downloading, 2.4 GHz + 5 GHz in Mbit/s: 87 + 409
 +before #167, 9 + 505 with it, 84 + 413 with this patch.
 +
-+To be dropped once b43-next has its own fix.
++aleferri/b43-next#201. To be dropped once b43-next has it.
 +
 +Assisted-by: Claude:claude-opus-5-6
 +Signed-off-by: Erik Conijn <egc112@msn.com>
@@ -36,7 +36,7 @@ new file mode 100644
 + 		while ((skb = __skb_dequeue(&retry)))
 +--- a/b43-next/b43.h
 ++++ b/b43-next/b43.h
-+@@ -1309,6 +1309,18 @@ struct b43_wl {
++@@ -1325,6 +1325,18 @@ struct b43_wl {
 + 	struct sk_buff_head rx_queue;
 + 	/* Sent frames whose TX status b43_rx_deliver() reports, likewise. */
 + 	struct sk_buff_head txstatus_queue;
@@ -57,7 +57,7 @@ new file mode 100644
 + 	bool tx_queue_stopped[B43_QOS_QUEUE_NUM];
 +--- a/b43-next/main.c
 ++++ b/b43-next/main.c
-+@@ -2918,10 +2918,12 @@ static void b43_rx_deliver(struct b43_wl *wl)
++@@ -2921,10 +2921,12 @@ static void b43_rx_deliver(struct b43_wl *wl)
 + 	LIST_HEAD(list);
 + 
 + 	if (skb_queue_empty(&wl->rx_queue) &&
@@ -71,7 +71,7 @@ new file mode 100644
 + 	rcu_read_lock();
 + 	while ((skb = skb_dequeue(&wl->rx_queue)))
 + 		ieee80211_rx_list(wl->hw, NULL, skb, &list);
-+@@ -8869,6 +8871,7 @@ static struct b43_wl *b43_wireless_init(struct b43_bus_dev *dev)
++@@ -9010,6 +9012,7 @@ static struct b43_wl *b43_wireless_init(struct b43_bus_dev *dev)
 + 		skb_queue_head_init(&wl->mbss_bc[queue_num]);
 + 	skb_queue_head_init(&wl->rx_queue);
 + 	skb_queue_head_init(&wl->txstatus_queue);
@@ -81,7 +81,7 @@ new file mode 100644
 + 		 (dev->chip_id > 0x9999) ? "%d" : "%04X", dev->chip_id);
 +--- a/b43-next/xmit.c
 ++++ b/b43-next/xmit.c
-+@@ -2116,6 +2116,67 @@ void b43_rx_amsdu_free(struct b43_wldev *dev)
++@@ -2124,6 +2124,67 @@ void b43_rx_amsdu_free(struct b43_wldev *dev)
 + 	dev->rx_amsdu = NULL;
 + }
 + 
@@ -101,7 +101,7 @@ new file mode 100644
 ++ * ieee80211_sta_register_airtime() takes a _bh lock, and in the interrupt
 ++ * thread each unlock runs the pending softirqs. Done for every frame, a radio
 ++ * that shares its CPU with a busy Ethernet interface gets almost nothing done
-++ * (BCM4360, both radios downloading: 9 instead of about 100 Mbit/s). So add
+++ * (BCM4360, both radios downloading: 6 instead of about 70 Mbit/s). So add
 ++ * the airtime up and register it once, in b43_rx_deliver().
 ++ */
 ++void b43_airtime_add(struct b43_wl *wl, const u8 *addr, const u8 *vif_addr,
@@ -149,7 +149,7 @@ new file mode 100644
 + /*
 +  * Charge the sender of a data frame we received with its airtime, for
 +  * mac80211's airtime fairness: a station's upload is mostly airtime the AP
-+@@ -2130,7 +2191,6 @@ static void b43_rx_charge_airtime(struct b43_wldev *dev,
++@@ -2138,7 +2199,6 @@ static void b43_rx_charge_airtime(struct b43_wldev *dev,
 + {
 + 	struct ieee80211_hdr *hdr = (void *)skb->data;
 + 	struct ieee80211_hw *hw = dev->wl->hw;
@@ -157,7 +157,7 @@ new file mode 100644
 + 	unsigned int len = skb->len;
 + 	bool more = false;
 + 	u32 airtime;
-+@@ -2159,11 +2219,7 @@ static void b43_rx_charge_airtime(struct b43_wldev *dev,
++@@ -2167,11 +2227,7 @@ static void b43_rx_charge_airtime(struct b43_wldev *dev,
 + 	if (ieee80211_is_data_qos(hdr->frame_control))
 + 		tid = ieee80211_get_tid(hdr);
 + 
@@ -170,7 +170,7 @@ new file mode 100644
 + }
 + 
 + void b43_rx(struct b43_wldev *dev, struct sk_buff *skb, const void *_rxhdr)
-+@@ -2632,7 +2688,6 @@ void b43_tx_charge_airtime(struct b43_wl *wl, struct sk_buff *skb,
++@@ -2640,7 +2696,6 @@ void b43_tx_charge_airtime(struct b43_wl *wl, struct sk_buff *skb,
 + {
 + 	static const u8 ac_tid[IEEE80211_NUM_ACS] = { 6, 4, 0, 1 };
 + 	const struct ieee80211_hdr *hdr = (const void *)skb->data;
@@ -178,7 +178,7 @@ new file mode 100644
 + 	u32 airtime;
 + 
 + 	if (is_multicast_ether_addr(hdr->addr1))
-+@@ -2645,13 +2700,9 @@ void b43_tx_charge_airtime(struct b43_wl *wl, struct sk_buff *skb,
++@@ -2653,13 +2708,9 @@ void b43_tx_charge_airtime(struct b43_wl *wl, struct sk_buff *skb,
 + 	if (!airtime)
 + 		return;
 + 

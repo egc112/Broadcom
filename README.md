@@ -50,7 +50,9 @@ It needs its own `.chk` file for the first flash, `netgear_r6700-v3-squashfs.chk
 board ID; the [b43-next kit](b43-next-build-kit/) builds it since 2026-12-29. The first image, of 28 December, shows the
 router as "Netgear R6400 V2"; images from the kit now show "Netgear R6700 V3". A user installed it from the stock firmware's
 update page (2026-12-29): the LAN ports have the right numbers and both radios work with b43-next. Not reported yet: the
-WAN port, USB, the LEDs and the long-term stability. The R6700 **v1** is a different router.
+WAN port, USB, the LEDs and the long-term stability. The R6700 **v1** is a different router,
+the R7000 without its USB 2 port: the kit has a **test image** for it since 2026-12-31, `netgear_r6700-v1-squashfs.chk` (board ID
+`U12H270T10_NETGEAR`), which nobody has reported on yet.
 
 ## Linksys EA6700
 

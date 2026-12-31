@@ -1,0 +1,43 @@
+diff --git a/package/kernel/mac80211/patches/subsys/390-mac80211-count-the-memory-of-A-MSDU-subframes.patch b/package/kernel/mac80211/patches/subsys/390-mac80211-count-the-memory-of-A-MSDU-subframes.patch
+new file mode 100644
+index 0000000000..2cd2933ef4
+--- /dev/null
++++ b/package/kernel/mac80211/patches/subsys/390-mac80211-count-the-memory-of-A-MSDU-subframes.patch
+@@ -0,0 +1,37 @@
++From: Erik Conijn <egc112@msn.com>
++Date: Thu, 31 Dec 2026 09:30:00 +0100
++Subject: [PATCH] wifi: mac80211: count the memory of A-MSDU subframes
++
++ieee80211_amsdu_aggregate() chains a frame to the one at the tail of
++its queue, but fq->memory_usage only grows by what the head's truesize
++grows. The chained frame is not in it, so with two full-size frames in
++each A-MSDU the queues hold about twice the memory of fq->memory_limit
++before frames are dropped. A router with 256 MB of RAM ran out of low
++memory when a slow station was sent more than it could take.
++
++Add the chained frame to the head's truesize, as GRO and the IP
++reassembly do. A frame a socket is still charged for keeps its truesize,
++as in pskb_expand_head(): the socket would be uncharged for more than
++it was charged.
++
++wireless-next builds the A-MSDUs at dequeue, where every frame is
++counted by itself: drop this patch when the backports have f2a11caf5efe
++("wifi: mac80211: build A-MSDUs at dequeue").
++
++Assisted-by: Claude:claude-opus-5-6
++Signed-off-by: Erik Conijn <egc112@msn.com>
++---
++--- a/net/mac80211/tx.c
+++++ b/net/mac80211/tx.c
++@@ -3673,6 +3673,11 @@ static bool ieee80211_amsdu_aggregate(st
++ 
++ 	head->len += skb->len;
++ 	head->data_len += skb->len;
+++	/* As in pskb_expand_head(), truesize must not change while a socket
+++	 * is charged for it.
+++	 */
+++	if (!head->sk)
+++		head->truesize += skb->truesize;
++ 	*frag_tail = skb;
++ 
++ out_recalc:

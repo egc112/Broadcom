@@ -6,6 +6,18 @@ is b43 with its own copies of bcma and ssb, in one module that loads next to the
 (HT-PHY, the 2.4 GHz radio of the R6400) and the BCM4360 (AC-PHY, both radios of the EA6900 and the R7000, and the 5 GHz
 radio of the R6400).
 
+Changes on 2026-12-31, the kit of the `Firmware-31-december` images: `2-B43-1` pins b43-next main 06e67e52
+(2026-12-30). Since the previous version that adds: on the AC-PHY, a download keeps more speed while the same station uploads
+([#170](https://github.com/aleferri/b43-next/pull/170)); on the BCM4360, CCK frames are received again at 40 MHz on 2.4 GHz
+when the second channel is the one below, as on channels 8-13 ([#169](https://github.com/aleferri/b43-next/pull/169)); on the
+HT-PHY (BCM4331), LDPC in both directions and longer A-MSDUs ([#190](https://github.com/aleferri/b43-next/pull/190)); and a
+station beside access points on one radio, on their channel ([#158](https://github.com/aleferri/b43-next/pull/158) for the
+AC-PHY, [#207](https://github.com/aleferri/b43-next/pull/207) for the BCM4331). New `2-B43-7b`: received frames are passed on
+without a copy, see [Receiving without a copy](#receiving-without-a-copy-rx_zerocopy). New `2-B43-7c`: mac80211 counts all the
+memory its Wi-Fi queues use, see [Running out of memory](#running-out-of-memory). New `2-B43-9b`: a **test image** for the
+Netgear R6700 v1, which nobody has reported on yet. `2-B43-6` and `2-B43-7` are refreshed (line numbers and context only). The
+kit applies to OpenWrt main 835a6ef373 (Linux 6.18.71) and 1af454c3f5 (both 2026-12-31).
+
 Changes on 2026-12-29: new `2-B43-9`, an image for the Linksys EA6700 (a user has it running); new `2-B43-8`, an image for the Netgear R6700 v3 (an R6400 v2 with another board ID and name) and the ASUS
 RT-AC1900P listed on the RT-AC68U image; the `diffconfig` selects the R6700 v3. A user of each router has the image running.
 The rest of the kit is unchanged and applies to OpenWrt main adf5df1988 (2026-12-29) too.
@@ -111,13 +123,16 @@ R6400 patch series in [b43-80211n](https://github.com/egc112/Broadcom/tree/37075
 
 | File | What |
 |---|---|
-| `patches/2-B43-1-b43-next-openwrt-26717.patch` | [openwrt/openwrt#26717](https://github.com/openwrt/openwrt/pull/26717) at 23a3070b36: the `kmod-b43-next` package, with b43-next pinned at main 78c3cfd of 2026-12-24 (#26717's own pin), its device lines (see [Which firmware each radio needs](#which-firmware-each-radio-needs)), and its firmware 784.2 in one package per PHY type (`b43-firmware-784-ac`, `-ht`, `-n`, `-lp`, `-g`, `-lcn`); kmod-b43 keeps `b43-firmware` (5.100.138). Its kernel patches: `806` (the BCM4352/BCM4360 family in bcma and ssb), `807` (only FORCEHT cleared for the dynamic clock mode) and `808` (the 2.4 GHz RX gain errors `rxgainerr2ga0..2` read as signed values, as Broadcom's driver does, instead of failing on `-1` or `0x420d` at boot). With [openwrt/openwrt#26255](https://github.com/openwrt/openwrt/pull/26255) at c6749e76c9, which #26717 depends on: it passes `CONFLICTS` to apk, so apk does not install kmod-b43 next to kmod-b43-next |
+| `patches/2-B43-1-b43-next-openwrt-26717.patch` | [openwrt/openwrt#26717](https://github.com/openwrt/openwrt/pull/26717) at 23a3070b36: the `kmod-b43-next` package, with b43-next pinned at main 06e67e52 of 2026-12-30 (the pin of the current #26717 too; its later fixes to the SPROM patches are not in this version), its device lines (see [Which firmware each radio needs](#which-firmware-each-radio-needs)), and its firmware 784.2 in one package per PHY type (`b43-firmware-784-ac`, `-ht`, `-n`, `-lp`, `-g`, `-lcn`); kmod-b43 keeps `b43-firmware` (5.100.138). Its kernel patches: `806` (the BCM4352/BCM4360 family in bcma and ssb), `807` (only FORCEHT cleared for the dynamic clock mode) and `808` (the 2.4 GHz RX gain errors `rxgainerr2ga0..2` read as signed values, as Broadcom's driver does, instead of failing on `-1` or `0x420d` at boot). With [openwrt/openwrt#26255](https://github.com/openwrt/openwrt/pull/26255) at c6749e76c9, which #26717 depends on: it passes `CONFLICTS` to apk, so apk does not install kmod-b43 next to kmod-b43-next |
 | `patches/2-B43-4-R7000-LEDs.patch` | the R7000 LEDs: the Internet LED (GPIO 9 white, GPIO 8 amber) with the switch LED programming that lights it, as for the R6400 (kernel patch `386-ARM-dts-BCM5301X-R7000-add-the-Internet-LED.patch`), `01_leds` triggers for the Internet, 2.4 GHz, 5 GHz and USB LEDs, which had none, and since 2026-12-25 the USB ports of the USB LEDs in the device tree (`387-ARM-dts-BCM5301X-R7000-add-the-USB-LED-trigger-sources.patch`), which ends the "Failed to get trigger sources" messages |
 | `patches/2-B43-5-vht-2.4ghz-openwrt-27148.patch` | [openwrt/openwrt#27148](https://github.com/openwrt/openwrt/pull/27148) at 0db2e3a601, unchanged except for its LuCI part: VHT (256-QAM) on 2.4 GHz in mac80211 for drivers that opt in, in hostapd's configuration (`htmode` `VHT20`/`VHT40` on a 2.4 GHz radio), in iwinfo, and the opt-in for ath10k, ath10k-ct, ath11k, ath12k and mt76 (MT7615, MT7915/MT7986, MT7921, MT7925, MT7996) |
 | `patches/2-B43-6-b43-next-vendor-qam256.patch` | b43-next opts in to #27148 when it is loaded with `vht2g=1` (package patch `100-vht2g-vendor-qam256.patch`); needs `2-B43-5` |
-| `patches/2-B43-7-b43-next-airtime-once-per-interrupt.patch` | b43-next registers the airtime of #167 once per interrupt instead of for every frame, see [b43-next#175](https://github.com/aleferri/b43-next/issues/175) (package patch `110-airtime-register-once-per-interrupt.patch`); goes away when b43-next has its own fix |
+| `patches/2-B43-7-b43-next-airtime-once-per-interrupt.patch` | b43-next registers the airtime of #167 once per interrupt instead of for every frame, see [b43-next#175](https://github.com/aleferri/b43-next/issues/175) (package patch `110-airtime-register-once-per-interrupt.patch`); goes away when b43-next has [#201](https://github.com/aleferri/b43-next/pull/201) |
+| `patches/2-B43-7b-b43-next-receive-without-a-copy.patch` | b43-next receives into buffers that it passes on as they are, instead of copying each frame (package patch `120-receive-without-a-copy.patch`, module parameter `rx_zerocopy`, on by default), see [Receiving without a copy](#receiving-without-a-copy-rx_zerocopy); needs `2-B43-7`, goes away when b43-next has [#204](https://github.com/aleferri/b43-next/pull/204) |
+| `patches/2-B43-7c-mac80211-count-amsdu-memory.patch` | mac80211 counts the memory of both frames when it joins two into an A-MSDU, so a Wi-Fi queue stays within its limit (mac80211 patch `390-mac80211-count-the-memory-of-A-MSDU-subframes.patch`), see [Running out of memory](#running-out-of-memory). It works for every driver that uses the queues of mac80211. Goes away when OpenWrt's mac80211 has wireless-next f2a11caf5efe, which builds the A-MSDUs in another place |
 | `patches/2-B43-8-rt-ac1900p-and-r6700-v3.patch` | the image `netgear_r6700-v3` (the R6400 v2's device tree with its own name, board ID `U12H332T77_NETGEAR`, kernel patch `328-ARM-dts-BCM5301X-add-Netgear-R6700-v3.patch`), and the RT-AC1900P as another name of the RT-AC68U image; needs `2-B43-1`, goes away when both are in OpenWrt main |
 | `patches/2-B43-9-ea6700.patch` | the image `linksys_ea6700`: device tree (kernel patch `388-ARM-dts-BCM5301X-add-Linksys-EA6700.patch`), MAC addresses, the logo LED, and clearing the CFE's `partialboots` counter as on the EA6900; needs `2-B43-1` |
+| `patches/2-B43-9b-r6700-v1.patch` | **test image**, not run on a router yet: `netgear_r6700-v1`, the R7000's device tree with the R6700 v1's board ID `U12H270T10_NETGEAR`. OpenWrt shows the router as an R7000. Not in the `diffconfig`: add `CONFIG_TARGET_DEVICE_bcm53xx_generic_DEVICE_netgear_r6700-v1=y` to build it; needs `2-B43-8` |
 | `luci/2-B43-5-luci-vht-2.4ghz-openwrt-27148.patch` | optional, #27148's LuCI part: LuCI offers "20 MHz QAM-256" and "40 MHz QAM-256" in 802.11n mode on 2.4 GHz. A patch for the LuCI feed, so it goes in after `./scripts/feeds update -a` (see Build); `apply.sh` does not apply it |
 | `diffconfig` | R6400 v1 and v2, the R6700 v3, the R7000, the EA6700 and the EA6900 in one multi-profile build; kmod-b43-next, LuCI, iperf3, iw-full |
 | `apply.sh` | applies the patches to an OpenWrt tree and adds the diffconfig to its `.config` |
@@ -207,7 +222,8 @@ Clients: an OpenWrt router with an MT7915/MT7986 (e.g. the GL.iNet MT6000), MT79
   unchanged. Since 2026-12-16 the kit pins main 8ad7231cf3 again, for the TX stall fix (#124), with its own
   `PKG_MIRROR_HASH`; since 2026-12-19 main 3e9ce8f8d6, for the stale-cookie fix (#135); since 2026-12-20 main
   0d5689feb3, for the AC restart after an out-of-order TX status (#137). Since 2026-12-23 #26717 pins main
-  ed3ac374cb itself (with #164), and the kit takes it unchanged again; since 2026-12-25 #26717 pins 78c3cfd.
+  ed3ac374cb itself (with #164), and the kit takes it unchanged again; since 2026-12-25 #26717 pins 78c3cfd. Since
+  2026-12-31 the kit pins main 06e67e52, as the current #26717 does.
 - **No device patch of its own since 2026-12-19.** #26717 has the device lines for all its boards, the R7000
   included, so the kit no longer carries them. The kit's earlier wpad change (the wpad a target default package)
   went with them: OpenWrt's own per-device packages field does the same for whoever wants another wpad.
@@ -222,6 +238,13 @@ Clients: an OpenWrt router with an MT7915/MT7986 (e.g. the GL.iNet MT6000), MT79
   kit, which builds all devices.
 
 ## Tested
+
+2026-12-31, #26717 23a3070b36 with b43-next main 06e67e52 on OpenWrt main 835a6ef373 (Linux 6.18.71): the kit applies with
+the FA kit without fuzz or offsets. Built for all routers of the `Firmware-31-december` release and flashed on the R7000
+only. There both radios carried traffic at the same time for almost three hours: no crash, no radio restart, no program
+killed for lack of memory and all 208 checked files intact. Means with three-stream clients, down / up in Mbit/s: 415 / 543 on
+5 GHz (80 MHz) and 80 / 193 on 2.4 GHz (40 MHz, `vht2g=1`), 511 up through NAT. A download next to four uploads of the same
+client gets 49 Mbit/s on 5 GHz, with stalls of up to 8.5 s in about half of the runs.
 
 2026-12-25, #26717 23a3070b36 with b43-next main 78c3cfd and `2-B43-7` on OpenWrt main e0849bb3e5 (Linux 6.18.68): the
 kit applies with the other kits from one flat folder in name order, without fuzz or offsets. Built for the RT-AC68U,
@@ -528,10 +551,67 @@ by one restart that brings the TX ring back in about half a second; still rare, 
 - `MAC suspend failed` (repeating about once a second it means the radio has wedged, see Known issues)   
 - `WARNING:` or `BUG:` with a call trace, or Wi-Fi that stops passing traffic.  
 
+## Receiving without a copy (`rx_zerocopy`)
+
+**In short:** since 2026-12-31 the b43-next kit passes received Wi-Fi frames up without copying them. Uploads through the
+router get about 25 % faster. It is on by default, and for a normal router there is no reason to change it. Is the router
+mainly a NAS or server for Wi-Fi clients, then make the TCP buffer larger or switch it off.
+
+Measured on the R6400 v1 (2026-12-30, 5 GHz, one client with three streams at MCS 9), Mbit/s:
+
+| | without | with | with, larger TCP buffer |
+|---|---|---|---|
+| Upload through the router (NAT) | 388 | **485** | 478 |
+| Upload to a LAN host | 397 | **485** | |
+| Download from a LAN host | 365 | 359 | |
+| Both radios uploading (5 + 2.4 GHz) | 358 + 81 | **360 + 152** | |
+| Upload to the router itself | **326** | 297 | 315 |
+| Upload to the router itself, MTU 2280 | **397** | 274 | |
+
+**Why an upload to the router itself gets slower.** TCP sizes its receive window by the memory the packets take. Without
+the copy a packet keeps the whole 2 KB buffer it came in, so the same amount of memory holds less data, and the sender has to
+wait more often. Traffic through the router does not end in a TCP buffer of the router, so it has no such limit.
+
+### A larger TCP buffer
+
+Only for uploads that end on the router itself (a NAS, a file server, a backup target); it does nothing for traffic through the
+router. OpenWrt picks the largest TCP receive buffer by the amount of memory: 914176 bytes on the R6400 v1 with 256 MB.
+Doubling it brought back most of the loss, from 297 to 315 Mbit/s. To try it until the next reboot:
+
+```sh
+sysctl -w net.ipv4.tcp_rmem="4096 131072 1828352"
+```
+
+To keep it:
+
+```sh
+echo 'net.ipv4.tcp_rmem=4096 131072 1828352' >> /etc/sysctl.conf
+```
+
+Each connection to the router can then use more memory, so do not make it much larger on a router with 256 MB. To undo it,
+remove the line and reboot.
+
+### Switching it off
+
+That can help when
+- **the router is mainly a NAS or server that clients write to over Wi-Fi,** and the larger TCP buffer is not enough. We
+  measured with iperf3, not with a real file server, so let us know what you find;
+- **you use an MTU above 1500 on the Wi-Fi link.** Such a frame takes two buffers and is copied after all. Phones, laptops,
+  the internet and a normal LAN use 1500 at most, so this is rare;
+- **you are looking for the cause of a Wi-Fi problem** and want to rule this part out.
+
+```sh
+grep -q rx_zerocopy /etc/modules.d/b43-next || sed -i 's/^b43-next.*/& rx_zerocopy=0/' /etc/modules.d/b43-next
+reboot
+```
+
+`cat /sys/module/b43_next/parameters/rx_zerocopy` then gives `0`. A sysupgrade puts the file back as the image has it, so
+make the change again after one. To switch it on again, remove ` rx_zerocopy=0` from the line and reboot.
+
 ## Running out of memory
 
 **In short:** you will probably never need this. But if programs on the router get killed while a slow Wi-Fi client is being
-sent a lot of data, set a lower limit for the Wi-Fi queues: `txq_memory_limit`. On the R7000, 4 MB cost no speed on 5 GHz and
+sent a lot of data, use a build from 2026-12-31 or later, and if it still happens set a lower limit for the Wi-Fi queues: `txq_memory_limit`. On the R7000, 4 MB cost no speed on 5 GHz and
 at most a few percent on 2.4 GHz.
 
 **How to recognise it.** The log has lines such as:
@@ -547,11 +627,11 @@ again by itself, so all you may notice is that names don't resolve for a few sec
 **Why it happens.** Packets for a Wi-Fi client wait in a queue in the router. When much more comes in than a slow client can
 receive, that queue grows. It has a limit, 16 MB per radio with VHT and 4 MB for a radio without. But the Wi-Fi code of
 Linux (mac80211) puts two packets together (A-MSDU) and counts the memory of only the first one, so the queue can take a lot
-more than its limit. On a router with 256 MB, the kernel and the network can use only half of that memory, so there it runs
+more than its limit. Since 2026-12-31 the kit has a patch that counts both (`2-B43-7c`). On a router with 256 MB, the kernel and the network can use only half of that memory, so there it runs
 out first.
 
 We saw it on the R7000 in a stress test made for this: a client at a low rate, flooded with 60 Mbit/s while 5 GHz uploads at
-full speed. In 18 hours of tests, with 36 such minutes, four programs were killed. Ordinary downloads and streams slow
+full speed. In 18 hours of tests without that patch, with 36 such minutes, four programs were killed. Ordinary downloads and streams slow
 down by themselves when a client cannot keep up, and in normal use we have not seen the problem.
 
 ### The setting
@@ -581,8 +661,8 @@ Which radio is which: `uci get wireless.radio0.band`.
 
 ### What it costs
 
-Measured on the R7000 (2026-12-31, with `vht2g=1` and with receiving without a copy, `rx_zerocopy`, which is not in this
-kit yet), means of two runs, speeds in Mbit/s:
+Measured on the R7000 (2026-12-31, with `vht2g=1` and [receiving without a copy](#receiving-without-a-copy-rx_zerocopy), but
+without the patch `2-B43-7c`), means of two runs, speeds in Mbit/s:
 
 | | 16 MB (default) | 8 MB | 4 MB |
 |---|---|---|---|
@@ -592,11 +672,14 @@ kit yet), means of two runs, speeds in Mbit/s:
 | Stress test, slow 2.4 GHz client: lowest free memory (`LowFree`) | 15 MB | 45 MB | 60 MB |
 | Stress test, slow 5 GHz client: lowest free memory (`LowFree`) | 54 MB | | 72 MB |
 
+With `2-B43-7c` the default of 16 MB left 41-45 MB free in the same test with the slow 2.4 GHz client and 62-64 MB with the slow
+5 GHz client, at the same speeds, and no program was killed. So with this kit you normally need no lower limit.
+
 The 3-4 % on 2.4 GHz is within what the link varied by itself. We did not test clients faster than about 520 Mbit/s; a very
 fast client could need more than 4 MB. Then use 8 MB (8388608).
 
-Without `rx_zerocopy` memory gets tighter: in the same stress test one run at 16 MB had 23 programs killed and a later one
-none; at 8 and 4 MB none were killed.
+With `rx_zerocopy=0` memory gets tighter: in the same stress test one run at 16 MB had 23 programs killed and a later one
+none, and with `2-B43-7c` one was killed. At 4 MB none were killed, so set that limit if you switch `rx_zerocopy` off.
 
 ### Does a smaller ad blocker list help?
 
@@ -623,7 +706,7 @@ killed, because with such a list it is the largest one.
   lines switch it on again. Measured on the 2.4 GHz radio of the R6400 v1 (BCM4331) and the R7000 (BCM4360): no frame
   with LDPC either way with the option at 0, all of them with it on. The EA6900 has the same BCM4360, not measured
   there. LDPC helps at a weak signal, so leave it on if nothing is wrong. The BCM4331 itself sends LDPC only from
-  [b43-next#190](https://github.com/aleferri/b43-next/pull/190) on (not in this kit yet); it already receives it.
+  [b43-next#190](https://github.com/aleferri/b43-next/pull/190) on (in this kit since 2026-12-31); it already received it.
 - "PHY transmission error": on the 5 GHz radio (BCM4360) now and then one warning at a `wifi` reload, harmless (the
   AC-PHY only logs it). On the 2.4 GHz radio (BCM4331) each error counts towards a controller restart after 1000,
   so report it if it does show up.
@@ -647,7 +730,10 @@ killed, because with such a list it is the largest one.
 | `2-B43-4` | Erik Conijn | the R6400 switch LED patch in OpenWrt (319); the Internet LED GPIO from DD-WRT's `ledconfig.c` |
 | `2-B43-5` and its LuCI part | Shine- (openwrt/openwrt#27148); the mac80211, iwinfo and ath patches by Christian Marangi (Ansuel), from openwrt/openwrt#12904; the mt76 opt-in by DENG Qingfang and rany | openwrt/openwrt#27148 at 0db2e3a601 |
 | `2-B43-6` | Erik Conijn | b43-next's `vht2g` parameter (aleferri/b43-next#65) |
-| `2-B43-7` | Erik Conijn | for aleferri/b43-next#167, reported as aleferri/b43-next#175 |
+| `2-B43-7` | Erik Conijn | for aleferri/b43-next#167, reported as aleferri/b43-next#175; aleferri/b43-next#201 |
+| `2-B43-7b` | Erik Conijn | aleferri/b43-next#204, for aleferri/b43-next#144 |
+| `2-B43-7c` | Erik Conijn | mac80211's `ieee80211_amsdu_aggregate()`; the check for a socket as in the kernel's `pskb_expand_head()` |
+| `2-B43-9b` | Erik Conijn | OpenWrt's R7000 device; the board ID from Netgear's own R6700 v1 firmware file |
 
 The b43 firmware (from Broadcom's driver 6.30.163.46) is downloaded at build time, as for OpenWrt's kmod-b43;
 the kit contains no firmware or Broadcom-derived code.

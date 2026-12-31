@@ -6,7 +6,7 @@ is b43 with its own copies of bcma and ssb, in one module that loads next to the
 (HT-PHY, the 2.4 GHz radio of the R6400) and the BCM4360 (AC-PHY, both radios of the EA6900 and the R7000, and the 5 GHz
 radio of the R6400).
 
-Changes on 2026-12-31, the kit of the `Firmware-31-december` images: `2-B43-1` pins b43-next main 06e67e52
+Changes on 2026-12-31, the kit of the `firmware-31-december` images: `2-B43-1` pins b43-next main 06e67e52
 (2026-12-30). Since the previous version that adds: on the AC-PHY, a download keeps more speed while the same station uploads
 ([#170](https://github.com/aleferri/b43-next/pull/170)); on the BCM4360, CCK frames are received again at 40 MHz on 2.4 GHz
 when the second channel is the one below, as on channels 8-13 ([#169](https://github.com/aleferri/b43-next/pull/169)); on the
@@ -240,7 +240,7 @@ Clients: an OpenWrt router with an MT7915/MT7986 (e.g. the GL.iNet MT6000), MT79
 ## Tested
 
 2026-12-31, #26717 23a3070b36 with b43-next main 06e67e52 on OpenWrt main 835a6ef373 (Linux 6.18.71): the kit applies with
-the FA kit without fuzz or offsets. Built for all routers of the `Firmware-31-december` release and flashed on the R7000
+the FA kit without fuzz or offsets. Built for all routers of the `firmware-31-december` release and flashed on the R7000
 only. There both radios carried traffic at the same time for almost three hours: no crash, no radio restart, no program
 killed for lack of memory and all 208 checked files intact. Means with three-stream clients, down / up in Mbit/s: 415 / 543 on
 5 GHz (80 MHz) and 80 / 193 on 2.4 GHz (40 MHz, `vht2g=1`), 511 up through NAT. A download next to four uploads of the same

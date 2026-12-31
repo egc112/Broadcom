@@ -23,7 +23,7 @@ station beside access points on one radio, on their channel ([#158](https://gith
 AC-PHY, [#207](https://github.com/aleferri/b43-next/pull/207) for the BCM4331). New `2-B43-7b`: received frames are passed on
 without a copy, see [Receiving without a copy](#receiving-without-a-copy-rx_zerocopy). New `2-B43-7c`: mac80211 counts all the
 memory its Wi-Fi queues use, see [Running out of memory](#running-out-of-memory). New `2-B43-9b`: a **test image** for the
-Netgear R6700 v1, which a user has running; the WAN port and USB 3.0 speed are not confirmed yet. `2-B43-6` and `2-B43-7` are refreshed (line numbers and context only). The
+Netgear R6700 v1, which a user has running; the WAN port and the buttons are not confirmed yet. `2-B43-6` and `2-B43-7` are refreshed (line numbers and context only). The
 kit applies to OpenWrt main 835a6ef373 (Linux 6.18.71) and 1af454c3f5 (both 2026-12-31).
 
 Changes on 2026-12-29: new `2-B43-9`, an image for the Linksys EA6700 (a user has it running); new `2-B43-8`, an image for the Netgear R6700 v3 (an R6400 v2 with another board ID and name) and the ASUS
@@ -139,7 +139,7 @@ R6400 patch series in [b43-80211n](https://github.com/egc112/Broadcom/tree/37075
 | `patches/2-B43-7c-mac80211-count-amsdu-memory.patch` | mac80211 counts the memory of both frames when it joins two into an A-MSDU, so a Wi-Fi queue stays within its limit (mac80211 patch `390-mac80211-count-the-memory-of-A-MSDU-subframes.patch`), see [Running out of memory](#running-out-of-memory). It works for every driver that uses the queues of mac80211. Goes away when OpenWrt's mac80211 has wireless-next f2a11caf5efe, which builds the A-MSDUs in another place |
 | `patches/2-B43-8-rt-ac1900p-and-r6700-v3.patch` | the image `netgear_r6700-v3` (the R6400 v2's device tree with its own name, board ID `U12H332T77_NETGEAR`, kernel patch `328-ARM-dts-BCM5301X-add-Netgear-R6700-v3.patch`), and the RT-AC1900P as another name of the RT-AC68U image; needs `2-B43-1`, goes away when both are in OpenWrt main |
 | `patches/2-B43-9-ea6700.patch` | the image `linksys_ea6700`: device tree (kernel patch `388-ARM-dts-BCM5301X-add-Linksys-EA6700.patch`), MAC addresses, the logo LED, and clearing the CFE's `partialboots` counter as on the EA6900; needs `2-B43-1` |
-| `patches/2-B43-9b-r6700-v1.patch` | **test image**, a user has it running (WAN port and USB 3.0 speed not confirmed yet): `netgear_r6700-v1`, the R7000's device tree with the R6700 v1's board ID `U12H270T10_NETGEAR`. OpenWrt shows the router as an R7000. Not in the `diffconfig`: add `CONFIG_TARGET_DEVICE_bcm53xx_generic_DEVICE_netgear_r6700-v1=y` to build it; needs `2-B43-8` |
+| `patches/2-B43-9b-r6700-v1.patch` | **test image**, a user has it running (WAN port and buttons not confirmed yet): `netgear_r6700-v1`, the R7000's device tree with the R6700 v1's board ID `U12H270T10_NETGEAR`. OpenWrt shows the router as an R7000. Not in the `diffconfig`: add `CONFIG_TARGET_DEVICE_bcm53xx_generic_DEVICE_netgear_r6700-v1=y` to build it; needs `2-B43-8` |
 | `luci/2-B43-5-luci-vht-2.4ghz-openwrt-27148.patch` | optional, #27148's LuCI part: LuCI offers "20 MHz QAM-256" and "40 MHz QAM-256" in 802.11n mode on 2.4 GHz. A patch for the LuCI feed, so it goes in after `./scripts/feeds update -a` (see Build); `apply.sh` does not apply it |
 | `diffconfig` | R6400 v1 and v2, the R6700 v3, the R7000, the EA6700 and the EA6900 in one multi-profile build; kmod-b43-next, LuCI, iperf3, iw-full |
 | `apply.sh` | applies the patches to an OpenWrt tree and adds the diffconfig to its `.config` |

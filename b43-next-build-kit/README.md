@@ -528,6 +528,82 @@ by one restart that brings the TX ring back in about half a second; still rare, 
 - `MAC suspend failed` (repeating about once a second it means the radio has wedged, see Known issues)   
 - `WARNING:` or `BUG:` with a call trace, or Wi-Fi that stops passing traffic.  
 
+## Running out of memory
+
+**In short:** you will probably never need this. But if programs on the router get killed while a slow Wi-Fi client is being
+sent a lot of data, set a lower limit for the Wi-Fi queues: `txq_memory_limit`. On the R7000, 4 MB cost no speed on 5 GHz and
+at most a few percent on 2.4 GHz.
+
+**How to recognise it.** The log has lines such as:
+
+```
+procd invoked oom-killer: gfp_mask=0x140cc0(GFP_USER|__GFP_COMP), order=0, oom_score_adj=0
+Out of memory: Killed process 1684 (hostapd) ...
+```
+
+The count since boot is in `grep oom_kill /proc/vmstat`; 0 is good. Often it is `dnsmasq` that is killed. OpenWrt starts it
+again by itself, so all you may notice is that names don't resolve for a few seconds.
+
+**Why it happens.** Packets for a Wi-Fi client wait in a queue in the router. When much more comes in than a slow client can
+receive, that queue grows. It has a limit, 16 MB per radio with VHT and 4 MB for a radio without. But the Wi-Fi code of
+Linux (mac80211) puts two packets together (A-MSDU) and counts the memory of only the first one, so the queue can take a lot
+more than its limit. On a router with 256 MB, the kernel and the network can use only half of that memory, so there it runs
+out first.
+
+We saw it on the R7000 in a stress test made for this: a client at a low rate, flooded with 60 Mbit/s while 5 GHz uploads at
+full speed. In 18 hours of tests, with 36 such minutes, four programs were killed. Ordinary downloads and streams slow
+down by themselves when a client cannot keep up, and in normal use we have not seen the problem.
+
+### The setting
+
+To try it, without interrupting Wi-Fi, until Wi-Fi or the router restarts (4194304 = 4 MB):
+
+```sh
+iw phy phy0 set txq memory_limit 4194304
+iw phy phy1 set txq memory_limit 4194304
+iw phy phy0 get txq        # shows the limit
+```
+
+To keep it:
+
+```sh
+uci set wireless.radio0.txq_memory_limit='4194304'
+uci set wireless.radio1.txq_memory_limit='4194304'
+uci commit wireless
+wifi reload
+```
+
+This works in OpenWrt main with any Wi-Fi driver that uses the queues of mac80211. To undo it, delete the two options
+(`uci delete wireless.radio0.txq_memory_limit`) and do `uci commit wireless` and `wifi reload`.
+
+The limit is per radio, so you can also lower it for one radio only. 2.4 GHz matters most, as its clients are the slowest.
+Which radio is which: `uci get wireless.radio0.band`.
+
+### What it costs
+
+Measured on the R7000 (2026-12-31, with `vht2g=1` and with receiving without a copy, `rx_zerocopy`, which is not in this
+kit yet), means of two runs, speeds in Mbit/s:
+
+| | 16 MB (default) | 8 MB | 4 MB |
+|---|---|---|---|
+| 5 GHz download, one connection | 516 | 516 | 516 |
+| 5 GHz download, eight connections | 496 | 499 | 498 |
+| 2.4 GHz download | 175 | 168 | 169 |
+| Stress test, slow 2.4 GHz client: lowest free memory (`LowFree`) | 15 MB | 45 MB | 60 MB |
+| Stress test, slow 5 GHz client: lowest free memory (`LowFree`) | 54 MB | | 72 MB |
+
+The 3-4 % on 2.4 GHz is within what the link varied by itself. We did not test clients faster than about 520 Mbit/s; a very
+fast client could need more than 4 MB. Then use 8 MB (8388608).
+
+Without `rx_zerocopy` memory gets tighter: in the same stress test one run at 16 MB had 23 programs killed and a later one
+none; at 8 and 4 MB none were killed.
+
+### Does a smaller ad blocker list help?
+
+No. On the R7000, adblock with 350,000 domains takes about 33 MB, but programs and `/tmp` use the other half of the memory.
+In the stress test `LowFree` was just as low without it (15-16 MB both ways). `dnsmasq` is often the program that gets
+killed, because with such a list it is the largest one.
+
 ## Known issues
 
 - With `legacy_rates` off (the OpenWrt default) the AP beacons at 6 Mb/s and does not answer probe

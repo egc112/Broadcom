@@ -712,7 +712,7 @@ killed, because with such a list it is the largest one.
 
 - **A 2.4 GHz mesh (802.11s) on a BCM4360, seen on the R7000: the radio can restart while TCP runs over the mesh.** The
   kernel log shows `PHY transmission error`, `PSM microcode watchdog fired` and `Controller RESET`. The radio comes back
-  by itself, but TCP gets slow. Measured on 2027-01-01, channel 11, HT40, to an R6400 v1 in the same room, five tests of
+  by itself, but TCP gets slow. Measured on 2027-01-01, channel 11, HT40, to an R6400 v1 behind one brick wall, five tests of
   12 s per round: 1 to 20 restarts in every round, with this kit and with the newest b43-next, and TCP anywhere between
   13 and 158 Mbit/s. UDP had no errors (up to 198 Mbit/s). `rx_zerocopy=0` does not solve it. Reported as
   [b43-next#223](https://github.com/aleferri/b43-next/issues/223). As a normal access point the same radio did not show

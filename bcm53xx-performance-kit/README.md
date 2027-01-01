@@ -32,6 +32,9 @@ takes the destination address after a prepended tag for the link-local check in 
 and 725 adds its CPU port condition to that check. On 6.18.67 the old 725 would have applied, with fuzz, to the same
 line in another function. 760 (PPPoE) is part of #26789 now, so `3-FA-3` is gone, and the RT-N18U's 384 is folded
 into its 379, as in the PR. `3-FA-2` is refreshed (line numbers only). The kit needs main with 6.18.67 or later.
+2027-01-01: new `3-FA-9`, port 5 for the Linksys EA6700, whose device tree in the b43-next kit is now that of
+openwrt/openwrt#28176. The result is the device tree of the `firmware-31-december` image. We have not measured the FA on
+this router.
 
 ## Before you flash: a risk of bricking
 
@@ -74,6 +77,7 @@ If you try the kit on another board, please report what you see, working or not,
 | `patches/3-FA-5-wifi-rps-hotplug.patch` | a hotplug script that switches RPS on for the Wi-Fi AP interfaces, see [below](#rps-on-for-the-wi-fi-interfaces) |
 | `patches/3-FA-7-packet-steering-interrupt-cpu.patch` | packet steering with software offloading hands `eth2`'s packets to the CPU that does not take its interrupt, instead of always to CPU1: the second commit of [openwrt/openwrt#26806](https://github.com/openwrt/openwrt/pull/26806), in #26789's form |
 | `patches/3-FA-8-fixed-irq-layout.patch` | `/etc/init.d/irq-layout`: `eth2` and the 2.4 GHz radios on core 1, the 5 GHz radios on core 0, kept out of irqbalance, see [below](#a-fixed-layout-for-the-wi-fi-and-ethernet-interrupts) |
+| `patches/3-FA-9-ea6700.patch` | port 5 as the second CPU port on the Linksys EA6700 (378), as 329 does on the EA6900. Only for a tree that has the EA6700, from the [b43-next kit](../b43-next-build-kit/) or [openwrt/openwrt#28176](https://github.com/openwrt/openwrt/pull/28176); `apply.sh` skips it otherwise |
 | `diffconfig` | all bcm53xx devices in one multi-profile build; LuCI, irqbalance |
 | `gro-off.sh` | optional: GRO off on the switch ports, for faster software flow offloading (also PPPoE with the FA on); not built in, see [below](#gro-off-for-software-flow-offloading) |
 | `apply.sh` | applies the patches to an OpenWrt tree and adds the diffconfig to its `.config` |
@@ -89,7 +93,8 @@ Applies to OpenWrt main 4c0619be56 (2026-12-12, Linux 6.18.67); see [Tested](#te
     ./scripts/feeds update -a && ./scripts/feeds install -a
     make defconfig && make -j$(nproc)
 
-**By hand instead of `apply.sh`:** `patch -p1 < file` for each patch in name order, then add the diffconfig
+**By hand instead of `apply.sh`:** `patch -p1 < file` for each patch in name order (leave out `3-FA-9` if the tree has no
+EA6700), then add the diffconfig
 lines to `.config`. The kit needs OpenWrt main with Linux 6.18.67 (2026-12-12, 8966964a68, or later): the kernel patches are
 refreshed for it, and 725 follows its change to tag_brcm. With all kits
 copied into one folder, every `*.patch` in name order gives the same tree as the three `apply.sh` runs.

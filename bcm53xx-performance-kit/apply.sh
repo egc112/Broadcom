@@ -25,6 +25,15 @@ esac
 cd "$T"
 for p in "$@"; do
 	n=$(basename "$p")
+	case "$n" in
+	*-ea6700.patch)
+		# the EA6700 comes with the b43-next kit, until it is in OpenWrt main
+		ls target/linux/bcm53xx/patches-*/*-add-Linksys-EA6700.patch > /dev/null 2>&1 || {
+			echo "skipping $n: this tree has no EA6700"
+			continue
+		}
+		;;
+	esac
 	echo "applying $n"
 	patch -p1 --forward --no-backup-if-mismatch < "$p"
 done

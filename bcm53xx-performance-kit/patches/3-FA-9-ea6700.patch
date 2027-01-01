@@ -1,0 +1,51 @@
+Linksys EA6700: switch port 5 as the second CPU port, which the flow accelerator needs, as 3-FA-1 adds it on the EA6900. Only for
+a tree that has the EA6700 (2-B43-9 or openwrt/openwrt#28176): without it the kernel patch does not apply, so apply.sh then
+skips this file.
+
+diff --git a/target/linux/bcm53xx/patches-6.18/378-ARM-dts-BCM5301X-EA6700-add-port-5-for-the-flow-accelerator-traps.patch b/target/linux/bcm53xx/patches-6.18/378-ARM-dts-BCM5301X-EA6700-add-port-5-for-the-flow-accelerator-traps.patch
+new file mode 100644
+index 0000000..b293e77
+--- /dev/null
++++ b/target/linux/bcm53xx/patches-6.18/378-ARM-dts-BCM5301X-EA6700-add-port-5-for-the-flow-accelerator-traps.patch
+@@ -0,0 +1,41 @@
++From: Erik Conijn <egc112@msn.com>
++Subject: [PATCH] ARM: dts: BCM5301X: EA6700: add port 5 for the flow
++ accelerator traps
++
++Describe switch port 5, connected to gmac0, as a second CPU port. b53
++redirects the frames that the flow accelerator in front of port 8
++cannot handle (TTL 1, TCP FIN and RST) to it. The switch boots with the
++regular tag; the bcm53xx preinit hook moves it to the prepended tag
++when flow offloading and hardware flow offloading are both on.
++
++The same change as 329 makes for the EA6900. The user ports keep port 8
++as their CPU port.
++
++Assisted-by: Claude:claude-opus-5-6
++Signed-off-by: Erik Conijn <egc112@msn.com>
++---
++--- a/arch/arm/boot/dts/broadcom/bcm4708-linksys-ea6700.dts
+++++ b/arch/arm/boot/dts/broadcom/bcm4708-linksys-ea6700.dts
++@@ -110,6 +110,10 @@
++ 	status = "okay";
++ };
++ 
+++&gmac0 {
+++	status = "okay";
+++};
+++
++ &gmac2 {
++ 	status = "okay";
++ 
++@@ -145,7 +149,10 @@
++ 		};
++ 
++ 		port@5 {
++-			status = "disabled";
+++			fixed-link {
+++				speed = <1000>;
+++				full-duplex;
+++			};
++ 		};
++ 
++ 		port@7 {

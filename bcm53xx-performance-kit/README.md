@@ -93,7 +93,7 @@ Applies to OpenWrt main 4c0619be56 (2026-12-12, Linux 6.18.67); see [Tested](#te
     ./scripts/feeds update -a && ./scripts/feeds install -a
     make defconfig && make -j$(nproc)
 
-**By hand instead of `apply.sh`:** `patch -p1 < file` for each patch in name order (leave out `3-FA-9` if the tree has no
+**By hand instead of `apply.sh`:** `patch -p1 --no-backup-if-mismatch < file` for each patch in name order (leave out `3-FA-9` if the tree has no
 EA6700), then add the diffconfig
 lines to `.config`. The kit needs OpenWrt main with Linux 6.18.67 (2026-12-12, 8966964a68, or later): the kernel patches are
 refreshed for it, and 725 follows its change to tag_brcm. With all kits

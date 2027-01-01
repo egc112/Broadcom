@@ -148,7 +148,7 @@ R6400 patch series in [b43-80211n](https://github.com/egc112/Broadcom/tree/37075
 | `patches/2-B43-9-ea6700.patch` | the image `linksys_ea6700` ([openwrt/openwrt#28176](https://github.com/openwrt/openwrt/pull/28176)): device tree (kernel patch `329-ARM-dts-BCM5301X-add-Linksys-EA6700.patch`), MAC addresses, the WAN and logo LEDs, and clearing the CFE's `partialboots` counter as on the EA6900; needs `2-B43-1`, and `3-FA-9` of the [FA kit](../bcm53xx-performance-kit/) for the flow accelerator; goes away when the board is in OpenWrt main |
 | `patches/2-B43-9b-r6700-v1.patch` | the image `netgear_r6700-v1` ([openwrt/openwrt#28192](https://github.com/openwrt/openwrt/pull/28192)): the R7000's device tree with its own name and the board ID `U12H270T10_NETGEAR` (kernel patch `334-ARM-dts-BCM5301X-add-Netgear-R6700-v1.patch`). A router with the test image of 2026-12-31, which shows up as an R7000, can be upgraded to it. Needs `2-B43-4` and `2-B43-8` |
 | `luci/2-B43-5-luci-vht-2.4ghz-openwrt-27148.patch` | optional, #27148's LuCI part: LuCI offers "20 MHz QAM-256" and "40 MHz QAM-256" in 802.11n mode on 2.4 GHz. A patch for the LuCI feed, so it goes in after `./scripts/feeds update -a` (see Build); `apply.sh` does not apply it |
-| `diffconfig` | R6400 v1 and v2, the R6700 v1 and v3, the R7000, the EA6700 and the EA6900 in one multi-profile build; kmod-b43-next, LuCI, iperf3, iw-full. For the RT-AC1900P add `CONFIG_TARGET_DEVICE_bcm53xx_generic_DEVICE_asus_rt-ac1900p=y` |
+| `diffconfig` | R6400 v1 and v2, the R6700 v1 and v3, the R7000, the RT-AC1900P, the EA6700 and the EA6900 in one multi-profile build; kmod-b43-next, LuCI, iperf3, iw-full |
 | `apply.sh` | applies the patches to an OpenWrt tree and adds the diffconfig to its `.config` |
 
 ## Build

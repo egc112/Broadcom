@@ -253,10 +253,11 @@ Clients: an OpenWrt router with an MT7915/MT7986 (e.g. the GL.iNet MT6000), MT79
 
 2026-12-31, #26717 23a3070b36 with b43-next main 06e67e52 on OpenWrt main 835a6ef373 (Linux 6.18.71): the kit applies with
 the FA kit without fuzz or offsets. Built for all routers of the `firmware-31-december` release and flashed on the R7000
-only. There both radios carried traffic at the same time for almost three hours: no crash, no radio restart, no program
-killed for lack of memory and all 208 checked files intact. Means with three-stream clients, down / up in Mbit/s: 415 / 543 on
-5 GHz (80 MHz) and 80 / 193 on 2.4 GHz (40 MHz, `vht2g=1`), 511 up through NAT. A download next to four uploads of the same
-client gets 49 Mbit/s on 5 GHz, with stalls of up to 8.5 s in about half of the runs.
+only. There both radios carried traffic at the same time for 21 hours and 40 minutes: no crash, no radio restart, no lost
+connection, no program killed for lack of memory and all 1690 checked files intact. Every hour had a minute with a flood to a
+slow client, in which at least 40 MB of low memory stayed free. Means with three-stream clients, down / up in Mbit/s:
+418 / 539 on 5 GHz (80 MHz) and 82 / 193 on 2.4 GHz (40 MHz, `vht2g=1`), 504 up through NAT. A download next to four uploads
+of the same client gets 46 Mbit/s on 5 GHz, with stalls in 6 of 10 runs, the longest 20 s.
 
 2026-12-25, #26717 23a3070b36 with b43-next main 78c3cfd and `2-B43-7` on OpenWrt main e0849bb3e5 (Linux 6.18.68): the
 kit applies with the other kits from one flat folder in name order, without fuzz or offsets. Built for the RT-AC68U,

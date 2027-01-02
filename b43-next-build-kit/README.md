@@ -710,13 +710,20 @@ killed, because with such a list it is the largest one.
 
 ## Known issues
 
-- **A 2.4 GHz mesh (802.11s) on a BCM4360, seen on the R7000: the radio can restart while TCP runs over the mesh.** The
-  kernel log shows `PHY transmission error`, `PSM microcode watchdog fired` and `Controller RESET`. The radio comes back
-  by itself, but TCP gets slow. Measured on 2027-01-01, channel 11, HT40, to an R6400 v1 behind one brick wall, five tests of
-  12 s per round: 1 to 20 restarts in every round, with this kit and with the newest b43-next, and TCP anywhere between
-  13 and 158 Mbit/s. UDP had no errors (up to 198 Mbit/s). `rx_zerocopy=0` does not solve it. Reported as
-  [b43-next#223](https://github.com/aleferri/b43-next/issues/223). As a normal access point the same radio did not show
-  this in our tests of that day. A mesh on 5 GHz and a mesh on the EA6700, EA6900 or R6700 are not tested for this.
+- **An encrypted 2.4 GHz mesh (802.11s) on a BCM4360, seen on the R7000: the radio can restart while TCP runs over the
+  mesh. To link two routers, use WDS instead.** The kernel log shows `PHY transmission error`, `PSM microcode watchdog
+  fired` and `Controller RESET`. The radio comes back by itself, but TCP gets slow. In our tests (channel 11, HT40, to
+  an R6400 v1 behind one brick wall) most rounds of one minute had between 1 and 29 restarts. An open mesh does not
+  have this, nor does a normal access point. Reported as [b43-next#223](https://github.com/aleferri/b43-next/issues/223).
+  - **WDS** (`option wds '1'` on the access point and on the station) had no restarts and was faster. Tested with an
+    R6400 v1 (six rounds, TCP 156-224 Mbit/s) and with a GL-MT6000, a MediaTek router (four rounds, TCP 229-249 Mbit/s,
+    with each of the two as the access point). The radio can still serve normal clients, which it cannot next to a mesh.
+    If WDS works between your routers, it is the better choice. But it is not a standard, so it does not work between
+    all chipsets and firmwares.
+  - **If WDS does not work**, use the mesh, which is a standard, and load `b43-next` with `nohwcrypt=1` (in
+    `/etc/modules.d/b43-next`). That also had no restarts, but the mesh then runs at 60 to 70 Mbit/s, and both radios of
+    the router encrypt in software.
+  - A mesh on 5 GHz and a mesh on the EA6700, EA6900 or R6700 are not tested for this.
 - With `legacy_rates` off (the OpenWrt default) the AP beacons at 6 Mb/s and does not answer probe
   requests sent at CCK rates; some scanners then show the AP coming and going. `option legacy_rates '1'`
   on the radio changes that.

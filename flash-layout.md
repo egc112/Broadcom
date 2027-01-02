@@ -6,7 +6,7 @@ with the kernel's `bcm47xxpart` partition parser (the device trees have no fixed
 
 | Router | Firmware area | UBI | Free in the overlay |
 |---|---|---|---|
-| Linksys EA6900, XVortex CFE | 126 MiB | 122 MiB | 90.9 MiB |
+| Linksys EA6900, XVortex CFE, one slot | 126 MiB | 122 MiB | 90.9 MiB |
 | Linksys EA6900, stock CFE (derived, not measured) | 31 or 95 MiB | 27 or 91 MiB | ~11 or ~60 MiB |
 | Netgear R6400 v1 | 112 MiB | 108 MiB | 78.2 MiB |
 | Netgear R6400 v2 | 112 MiB | 108 MiB | 78.7 MiB |
@@ -39,15 +39,24 @@ How much flash OpenWrt gets on the EA6900 depends on the boot loader. Both CFEs 
 | nvram | 0x0080000-0x0180000 | 1 MiB |
 | devinfo (factory radio calibration, never erase) | 0x0180000-0x0200000 | 512 KiB |
 
-### XVortex (Asus-style) CFE: 126 MiB, measured
+### XVortex (Asus-style) CFE with one slot: 126 MiB, measured
 
 | Area | Range | Size |
 |---|---|---|
 | **firmware** | 0x0200000-0x8000000 | **126 MiB**: kernel 4 MiB + UBI 122 MiB |
 
-The XVortex CFE boots one image, from 0x200000. Our unit (Spansion S34ML01G1) has one TRX image, so
+The XVortex CFE boots one image, from 0x200000, when nvram has no `bootpartition`. With `bootpartition` in nvram it
+uses two slots, like the stock CFE. `nvram get bootpartition` shows which one you have. Holding WPS while switching
+the router on clears the whole nvram, and with it this variable.
+
+Our unit (Spansion S34ML01G1) has no `bootpartition` and one TRX image, so
 `bcm47xxpart` lets the firmware run to the end of the flash: `rootfs_data` is 105.5 MiB and 90.9 MiB of it is
 free. How to replace the stock CFE: [linksys-ea6900](linksys-ea6900/README.md).
+
+An old image in the second slot also limits the space, because `bcm47xxpart` finds it by scanning the flash, whatever
+nvram says. An EA6700 with the XVortex CFE, `bootpartition=0` and an old image at 0x1f00000 has a `firmware` of 29 MiB;
+the rest of the flash is `failsafe`. So clearing nvram alone should not give OpenWrt the whole flash: the old image has
+to go too. We have not tested how to do that safely.
 
 ### Stock Linksys CFE: 31 or 95 MiB, not measured
 

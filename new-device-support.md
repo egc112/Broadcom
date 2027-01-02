@@ -43,7 +43,7 @@ GPIOs and the calibration.
 | SoC and switch | `dmesg` (chip id, `robo id`), `/proc/cpuinfo` | BCM4708A0, switch BCM53011 |
 | RAM | `/proc/meminfo` | 256 MiB (128 MiB of it highmem) |
 | Flash, ECC | `dmesg`, `/proc/mtd` | 128 MiB NAND, BCH-8 |
-| Partitions, dual boot | `/proc/mtd`, nvram `bootpartition`, `partialboots` | one `linux` TRX at 0x200000 (dual boot gone with the ASUS-style CFE) |
+| Partitions, dual boot | `/proc/mtd`, nvram `bootpartition`, `partialboots` | one `linux` TRX at 0x200000, no `bootpartition` (the ASUS-style CFE uses two slots only when nvram has it) |
 | nvram | `/proc/mtd`, `nvram_space` | at 0x80000, 64 KiB |
 | Switch ports | nvram `vlan1ports` (LAN), `vlan2ports` (WAN) | `1 2 3 4 5*` / `0 5u`: WAN = port 0, LAN 1-4 = ports 1-4 |
 | MAC addresses | nvram `et0macaddr`, `wan_hwaddr`, `0:macaddr`, `1:macaddr` | LAN = et0macaddr, WAN = +1 |
